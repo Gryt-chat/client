@@ -21,6 +21,24 @@ import { FolderPermissions, RoleEditor } from "./roles";
 import { aimAt, Guide, lookAt, meditate, watchActivity, owlPosition, place, placeOn, pointAt, relax, setStiffness, stagePoint, point, quiet, say, setMood, wave } from "./guide";
 import { LiveCard, LiveMembers } from "./liveOwl";
 import { dressUp, Wardrobe } from "./wardrobe";
+import { VoiceGrid } from "./voice";
+import { createGrytTheme, grytPresetsById, grytThemeToOptions } from "@gryt/ui";
+import { DirectMessagePrivacyNotice } from "../packages/socket/src/components/DirectMessagePrivacyNotice";
+
+const DM: Line[] = [
+  { id: "dm-1", who: "Carlo", text: "you coming to game night?", min: 30 },
+  { id: "dm-2", who: "Gryt", text: "wouldn't miss it :kitty_dance:", min: 31 },
+];
+
+/** Puts a shipped theme on the page the way the client does, through createGrytTheme. */
+function wearTheme(id: string | null) {
+  const root = document.documentElement;
+  const preset = id ? grytPresetsById.get(id) : null;
+  for (const name of Array.from(root.style)) if (name.startsWith("--gryt-")) root.style.removeProperty(name);
+  if (!preset) return;
+  const vars = createGrytTheme(grytThemeToOptions(preset.theme, "dark")) as Record<string, string>;
+  for (const [k, v] of Object.entries(vars)) root.style.setProperty(k, v);
+}
 import { avatarSeed, owlAvatarDataUri } from "@gryt/owl";
 
 /** Marks a storyboard beat: its time and where the owl is, for the boards Sivert positions the owl on. */
@@ -258,7 +276,7 @@ function Dim() {
   return <div style={{ position: "absolute", inset: -20, borderRadius: 28, background: "rgba(8,9,12,.62)", opacity: p, pointerEvents: "none" }} />;
 }
 
-type ChatView = "empty" | "chat" | "forum" | "bot" | "live";
+type ChatView = "empty" | "chat" | "forum" | "bot" | "live" | "voice" | "dm";
 
 export function Film() {
   const [channels, setChannels] = useState<Channel[]>([ch("general", "general")]);
@@ -306,6 +324,130 @@ export function Film() {
       watchActivity();
       set("layout.o", 1); set("layout.s", 1); set("layout.y", 0);
       const DIALOG = '[role="dialog"]';
+      if (new URLSearchParams(location.search).get("cut") === "hero") {
+        // The front-page cut: the same pieces, no dialogs, almost no talking, about half a minute.
+        await wait(60);
+        set("rail.extra", 0); set("slot.s-rail", 1);
+        await wait(40);
+        await frame(["#addserver"], { fill: 0.16, cut: true, rx: 0, ry: 0 });
+        set("plus.o", 0);
+        await wait(80);
+        placeOn($("#addserver")!);
+        set("guide.o", 1); set("owl.scale", 0); set("owl.rise", -1); set("owl.paws", 0);
+        to("owl.scale", 1, 600, ease.spring);
+        sfx("pop");
+        await hold(500);
+        to("owl.rise", 0, 420, ease.spring); to("owl.paws", 1, 420, ease.out);
+        await hold(300);
+        const hi = wave(1800);
+        await say("Hey! I'm Gryt!", undefined, undefined, "happy");
+        await hi;
+        setMood("open");
+        set("guide.o", 0.15);
+        await say2("Made by one person since 2021.", 2000);
+        await say2("Built from the ground up. Even the voice server.", 2400);
+        set("guide.o", 1);
+        beat("01-hello");
+        await wait(250);
+        to("plus.o", 1, 500, ease.spring);
+        await hold(500);
+        cue("Host it on your own computer");
+        await click(await until(() => $("#addserver")), 500);
+        window.dispatchEvent(new CustomEvent("motion:server-created", { detail: "Owl City" }));
+        to("rail.extra", 1, 700, ease.out);
+        reveal("s-channels", 700);
+        await frame(["#s-rail [aria-label='Direct messages']", "#addserver", "#channels button"], { fill: 0.17, dur: 900, at: { x: 0.34, y: 0.3 }, rx: 6, ry: 9 });
+        besideRail();
+        cue("Channels and folders");
+        meditate(true);
+        await hold(500);
+        const burst: [string, string, Partial<Channel>, number][] = [
+          ["clips", "clips", {}, 12], ["memes", "memes", {}, 13], ["lounge", "lounge", { type: "voice" }, 20], ["late-night", "fireflies", { type: "voice" }, 22],
+          ["art", "art", {}, 30], ["music", "music", {}, 31], ["photos", "photos", {}, 32], ["lfg", "lfg", {}, 40], ["deep-rock", "deep-rock", {}, 41], ["game-night", "game night", { type: "voice" }, 43],
+        ];
+        for (const [id, name, fields, position] of burst) {
+          setChannels((cs) => [...cs, ch(id, name, fields)]);
+          setItems((is) => [...is, { id: `i-${id}`, kind: "channel", channelId: id, position }]);
+          sfx("pop");
+          await wait(40);
+        }
+        await hold(400);
+        const groups: [string, string, number, string[]][] = [
+          ["f-hang", "Hangout", 5, ["general", "clips", "memes", "lounge", "late-night"]], ["f-make", "Creative", 25, ["art", "music", "photos"]], ["f-games", "Games", 35, ["lfg", "deep-rock", "game-night"]],
+        ];
+        const inFolder = Object.fromEntries(groups.flatMap(([fid, , , cs]) => cs.map((c) => [`i-${c}`, fid])));
+        setItems((is) => [...is.map((i) => (inFolder[i.id] ? { ...i, parentItemId: inFolder[i.id] } : i)), ...groups.map(([id, label, position]) => ({ id, kind: "folder" as const, label, position }))]);
+        sfx("pop");
+        await hold(700);
+        meditate(false);
+        void frame(["#layout"], { fill: 0.8, dur: 900, rx: 5, ry: -7 });
+        reveal("s-chat", 700);
+        setView("live");
+        await hold(400);
+        reveal("s-members", 700);
+        await hold(400);
+        beat("08-friends");
+        cue("Invite your friends");
+        void wave(1500);
+        for (const [i, f] of FRIENDS.entries()) {
+          setMembers((m) => [...m, f]);
+          setFeed((l) => [...l, { id: `j-${i}`, who: f.nickname, text: `${f.nickname} joined the server.`, min: 1 + i, system: true }]);
+          sfx("pop");
+          await hold(100);
+        }
+        cue("Custom emoji and reactions");
+        for (const [n, [who, text]] of Object.values(HELLOS).entries()) {
+          setFeed((l) => [...l, text === "hello-cat"
+            ? { id: `h-${n}`, who, text: null, min: 20 + n, attachments: ["hello-cat.png"], enriched_attachments: [{ file_id: "hello-cat.png", mime: "image/png", size: 95_000, original_name: "hello.png", width: 368, height: 324, has_thumbnail: false, local_url: `${location.origin}/motion-assets/people/hello-cat.png` }] }
+            : { id: `h-${n}`, who, text, min: 20 + n }]);
+          sfx("pop");
+          await hold(230);
+          if (n === 1) react(":catJAM:", { message_id: "h-0" }, "u-pingy");
+          if (n === 4) react(":KEKW:", { message_id: "h-2" }, "u-carlo");
+        }
+        for (const [i, f] of FRIENDS.slice(0, 5).entries()) {
+          setClients((c) => ({ ...c, [`c-${i}`]: { serverUserId: f.serverUserId, nickname: f.nickname, isMuted: false, isDeafened: false, color: "#968ff8", streamID: `s-${i}`, hasJoinedChannel: true, voiceChannelId: "lounge", isConnectedToVoice: true, isAFK: false } }));
+          await hold(120);
+        }
+        await hold(500);
+        const home = get("c.x");
+        await dressUp(
+          async () => { cue(""); sfx("whoosh", { dur: 1200 }); camera({ x: home }, 1200); beat("10-lounge"); await hold(1300); },
+          () => { cue("Dress up your owl"); sfx("whoosh", { dur: 1200 }); camera({ x: home + 2600 }, 1200); place(960, 540, { dx: 0, dy: -80 }); },
+          true,
+        );
+        await click(await until(() => byText("lounge", $("#s-channels"))), 500);
+        setView("voice");
+        cue("Voice and video");
+        sfx("pop");
+        await hold(2200);
+        cue("");
+        await say2("Its own voice connection, without WebRTC. In beta.", 2600);
+        await say2("Direct messages the server can't read.", 2200);
+        setView("dm");
+        cue("Encrypted with MLS");
+        sfx("pop");
+        await hold(1800);
+        setView("live");
+        cue("47 themes");
+        for (const id of ["ember", "paper", "owl-forest", "dracula", "ocean", "sunset"]) { wearTheme(id); sfx("click"); await hold(330); }
+        wearTheme("gryt");
+        cue("");
+        await say2("Nothing security-related ships until a person has read every line.", 3000);
+        // The end: everything dims, Gryt comes to the middle in his ring, and the name settles under him.
+        cue("");
+        to("dim", 1, 900, ease.inOut);
+        setStiffness(18);
+        place(960, 470, { dx: 0, dy: -80 });
+        to("owl.scale", 2.2, 1000, ease.inOut);
+        await hold(1300);
+        setStiffness(5);
+        setMood("happy");
+        to("end.o", 1, 800, ease.out);
+        await hold(3000);
+        (window as unknown as { __done: boolean }).__done = true;
+        return;
+      }
 
       // Act 1: the rail on its own, and a server made from its +.
       await wait(60);
@@ -652,7 +794,7 @@ export function Film() {
     })().catch((e) => console.error("motion:", e));
   }, []);
 
-  const chatTitle = { empty: "general", chat: "general", forum: "support", bot: "deploys", live: "general" }[view];
+  const chatTitle = { empty: "general", chat: "general", forum: "support", bot: "deploys", live: "general", voice: "lounge", dm: "Carlo" }[view];
   return (
     <div id="stage" style={{ position: "relative", width: W, height: H, overflow: "hidden", background: "transparent", fontFamily: "var(--gryt-font-sans, inherit)" }}>
       <style>{".gryt-dialog{left:var(--motion-dialog-x,50%)!important;translate:0 -50%!important} .gryt-dialog-backdrop{display:none} #addserver{outline:none!important} #settings-body [role=tabpanel] > div > div:first-child > span.text-sm{display:none} @keyframes motion-pop{from{opacity:0;transform:scale(.4)}to{opacity:1;transform:none}}"}</style>
@@ -681,6 +823,8 @@ export function Film() {
                   {view === "chat" && <Messages lines={PEOPLE} />}
                   {view === "forum" && <Forum />}
                   {view === "bot" && <Messages lines={AUTOMATED} />}
+                  {view === "dm" && <><DirectMessagePrivacyNotice decision={{ kind: "seal" } as never} /><Messages lines={DM} serverHost={EMOJI_HOST} /></>}
+                  {view === "voice" && <VoiceGrid people={["Gryt", ...FRIENDS.slice(0, 5).map((f) => f.nickname)]} />}
                   {view === "live" && <><Messages lines={feed} serverHost={EMOJI_HOST} onReaction={react} /><div style={{ height: 22 }}><Typing who={typing} /></div></>}
                 </div>
                 <div id="composer" style={{ flex: "none", paddingTop: 8 }}>
@@ -705,7 +849,7 @@ export function Film() {
         </Panel>
       </World>
       <DialogPlacer />
-      <Overhead><Wardrobe /><PaperPlane /><Cursor /><Guide /></Overhead><LiveMembers />
+      <Overhead><Wardrobe /><PaperPlane /><Cursor /><Guide /><EndCard /><Caption /><Statement /></Overhead><LiveMembers />
       <AddNewServer showAddServer={addOpen} setShowAddServer={setAddOpen} />
       <CreateChannelDialog open={createOpen} onOpenChange={setCreateOpen} editor={{ createChannel, effectiveSidebarItems: items }} />
     </div>
@@ -759,6 +903,62 @@ const HELLOS: Record<number, [string, string]> = {
 };
 
 let cardTop = 90;
+
+let caption = { text: "", at: 0 };
+/** A few keywords per beat of the hero cut, low on the frame, one at a time. */
+function cue(text: string) { caption = { text, at: performance.now() }; }
+
+function Caption() {
+  useFrame();
+  if (!caption.text) return null;
+  const p = Math.min(1, (performance.now() - caption.at) / 350);
+  const e = ease.out(p);
+  return (
+    <div key={caption.text} style={{ position: "absolute", left: 0, right: 0, bottom: 70, textAlign: "center", zIndex: 60, opacity: e, transform: `translateY(${(1 - e) * 14}px)` }}>
+      <span style={{ display: "inline-block", padding: "12px 26px", borderRadius: 999, background: "color-mix(in oklab, var(--gryt-neutral-1) 82%, transparent)",
+        color: "var(--gryt-neutral-12)", fontSize: 40, fontWeight: 800, letterSpacing: "-0.02em", boxShadow: "0 20px 60px rgba(0,0,0,.45)" }}>{caption.text}</span>
+    </div>
+  );
+}
+
+let statement = { text: "", at: 0 };
+/** A full-frame line of type between the UI moments: what makes Gryt different, word by word. */
+async function say2(text: string, ms = 2200) {
+  statement = { text, at: performance.now() };
+  to("dim", 1, 350, ease.out);
+  sfx("whoosh", { dur: 350 });
+  await hold(ms);
+  statement = { text: "", at: performance.now() };
+  to("dim", 0, 350, ease.inOut);
+  await hold(250);
+}
+
+function Statement() {
+  useFrame();
+  if (!statement.text) return null;
+  const t = performance.now() - statement.at;
+  return (
+    <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", zIndex: 55, padding: "0 220px", textAlign: "center" }}>
+      <div style={{ fontSize: 76, fontWeight: 800, letterSpacing: "-0.03em", lineHeight: 1.08, color: "var(--gryt-neutral-12)" }}>
+        {statement.text.split(" ").map((w, i) => {
+          const p = ease.out(Math.max(0, Math.min(1, (t - i * 70) / 320)));
+          return <span key={i} style={{ display: "inline-block", marginRight: "0.25em", opacity: p, transform: `translateY(${(1 - p) * 26}px)` }}>{w}</span>;
+        })}
+      </div>
+    </div>
+  );
+}
+
+/** The name under Gryt at the very end, where the logo ring is Gryt himself. */
+function EndCard() {
+  useFrame();
+  const o = get("end.o", 0);
+  if (o < 0.01) return null;
+  return (
+    <div style={{ position: "absolute", left: 0, right: 0, top: 640, textAlign: "center", opacity: o, transform: `translateY(${(1 - o) * 16}px)`, zIndex: 50,
+      color: "var(--gryt-neutral-12)", fontSize: 72, fontWeight: 800, letterSpacing: "-0.03em" }}>Gryt Chat</div>
+  );
+}
 
 let plane: { from: { x: number; y: number }; born: number } | null = null;
 

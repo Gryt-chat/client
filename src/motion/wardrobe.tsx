@@ -86,6 +86,7 @@ export function Wardrobe() {
   );
 }
 
+let pace = 1;
 async function pick(i: number) {
   const el = document.getElementById(`wr-item-${i}`)!;
   const r = el.getBoundingClientRect();
@@ -96,8 +97,8 @@ async function pick(i: number) {
   pointAt(el);
   setMood("focus");
   set("force", 0);
-  to("force", 1, 500, ease.inOut);
-  await wait(520);
+  to("force", 1, 500 * pace, ease.inOut);
+  await wait(520 * pace);
   to("force", 0, 260, ease.out);
   sfx("whoosh", { dur: 750 });
   flying = { i, born: performance.now() };
@@ -110,14 +111,17 @@ async function pick(i: number) {
   sfx("pop");
   relax();
   setMood("open");
-  await hold(420);
+  await hold(420 * pace);
 }
 
 /** Gryt flies out past the app, dresses from the rack with the force, checks the mirror, and flies back. */
-export async function dressUp(back: () => Promise<void>, out: () => void) {
-  await say("Everyone's in the lounge. We should join them!", undefined, undefined, "happy");
-  await say("But first, I need to get dressed.");
+export async function dressUp(back: () => Promise<void>, out: () => void, quick = false) {
+  if (!quick) {
+    await say("Everyone's in the lounge. We should join them!", undefined, undefined, "happy");
+    await say("But first, I need to get dressed.");
+  }
   setMood("open");
+  pace = quick ? 0.5 : 1;
   out();
   set("wr.x", 2900);
   set("wr.ring", 1);
@@ -133,7 +137,8 @@ export async function dressUp(back: () => Promise<void>, out: () => void) {
   to("wr.mirror", 1, 400, ease.out);
   set("wr.happy", 1);
   void wave(1500);
-  await say("Now I'm ready!", undefined, undefined, "happy");
+  if (quick) await hold(1100);
+  else await say("Now I'm ready!", undefined, undefined, "happy");
   to("wr.x", 2900, 1400, ease.inOut);
   to("owl.scale", 1, 1400, ease.inOut);
   await back();
