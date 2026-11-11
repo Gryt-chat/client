@@ -238,10 +238,20 @@ function EndCard() {
       <div style={{ position: "absolute", left: 0, right: 0, top: 610, zIndex: 46, textAlign: "center", fontFamily: "var(--gryt-font-sans, inherit)", color: "#e0e0e6" }}>
         <div style={{ fontSize: 92, fontWeight: 800, letterSpacing: "-0.035em", lineHeight: 1, opacity: Math.min(1, title * 1.4), transform: `translateY(${(1 - title) * 26}px) scale(${0.94 + 0.06 * title})` }}>Gryt Chat</div>
         <div style={{ marginTop: 22, fontSize: 30, color: "#a8a8b2", opacity: tag, transform: `translateY(${(1 - tag) * 12}px)` }}>A place to talk that belongs to you.</div>
-        <div style={{ marginTop: 26, fontSize: 24, fontFamily: "var(--font-mono, monospace)", color: "#b4afff", opacity: tag }}>gryt.chat</div>
+        <div style={{ marginTop: 26, fontSize: 24, color: "#a8a8b2", opacity: tag }}>
+          See everything it does at <span style={{ fontFamily: "var(--font-mono, monospace)", color: "#b4afff" }}>gryt.chat/features</span>
+        </div>
       </div>
     </>
   );
+}
+
+/** The client's window behind the panels: its background, macOS 26's 16px corner, and the outline and shadow macOS draws. */
+function WindowBg() {
+  useFrame();
+  const p = get("win.bg", 0);
+  if (p <= 0.001) return null;
+  return <div style={{ position: "absolute", inset: 0, borderRadius: 16, background: "#111318", boxShadow: "0 0 0 1px rgba(255,255,255,0.09), 0 30px 90px rgba(0,0,0,0.55)", opacity: p }} />;
 }
 
 function Overhead({ children }: { children: ReactNode }) {
@@ -488,6 +498,7 @@ export function Film() {
       setView("live");
       await wait(150);
       reveal("s-members", 800);
+      to("win.bg", 1, 900, ease.out);
       await hold(450);
       await click(await until(() => $("#channels button")), 520);
       await wait(250);
@@ -634,6 +645,8 @@ export function Film() {
       sfx("react");
       await hold(500);
       await click(await until(() => $('#composer button[aria-label="Send message"]')), 450);
+      // The composer keeps focus after a send, so the caret would blink to the end card.
+      (document.activeElement as HTMLElement | null)?.blur();
       await hold(500);
 
       // Your friends head into the lounge; it fills up in the channel list.
@@ -715,6 +728,7 @@ export function Film() {
       <World>
         <Panel k="layout" x={0} y={0} zoom={1.6}>
           <div id="layout" style={{ position: "relative", display: "flex", gap: 16, padding: 16, boxSizing: "border-box", width: 1200, height: 760 }}>
+            <WindowBg />
             <Slot id="s-rail" from="up" style={{ flex: "none", background: "transparent", borderRadius: 0, overflow: "visible" }}><Rail servers={servers} /></Slot>
             <Slot id="s-channels" width={200} from="left" style={{ background: "transparent", borderRadius: 0, overflow: "visible" }}>
               <div id="channels" className="flex flex-col h-full w-full items-center gap-4">
