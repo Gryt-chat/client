@@ -246,12 +246,12 @@ function EndCard() {
   );
 }
 
-/** The client's window behind the panels: its background, macOS 26's 16px corner, and the outline and shadow macOS draws. */
+/** The client's window behind the panels, with the outline and shadow macOS draws. 36 = panel radius 20 + padding 16, so the corners are concentric. */
 function WindowBg() {
   useFrame();
   const p = get("win.bg", 0);
   if (p <= 0.001) return null;
-  return <div style={{ position: "absolute", inset: 0, borderRadius: 16, background: "#111318", boxShadow: "0 0 0 1px rgba(255,255,255,0.09), 0 30px 90px rgba(0,0,0,0.55)", opacity: p }} />;
+  return <div style={{ position: "absolute", inset: 0, borderRadius: 36, background: "#111318", boxShadow: "0 0 0 1px rgba(255,255,255,0.09), 0 30px 90px rgba(0,0,0,0.55)", opacity: p }} />;
 }
 
 function Overhead({ children }: { children: ReactNode }) {
