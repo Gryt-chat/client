@@ -95,7 +95,7 @@ try {
   const SUB = Number(process.env.MOTION_SUB ?? (draft ? 1 : 2));
   const first = Math.round(FROM * FPS) * SUB;
   const silent = out.replace(/\.mp4$/, ".silent.mp4");
-  const ff = spawn("ffmpeg", ["-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", String(FPS * SUB), "-i", "-", "-vf", `tmix=frames=${SUB},framestep=${SUB}`, "-c:v", "libx264", "-preset", draft ? "veryfast" : "slow", "-crf", "15", "-pix_fmt", "yuv420p", silent], { stdio: ["pipe", "inherit", "inherit"] });
+  const ff = spawn("ffmpeg", ["-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", String(FPS * SUB), "-i", "-", "-vf", `tmix=frames=${SUB},framestep=${SUB}`, "-c:v", "libx264", "-preset", draft ? "veryfast" : "slow", "-crf", process.env.MOTION_CRF ?? "15", "-pix_fmt", "yuv420p", silent], { stdio: ["pipe", "inherit", "inherit"] });
   let frame = 0;
   for (; frame < maxSeconds * FPS * SUB; frame++) {
     await evaluate(`window.__advance(${1000 / (FPS * SUB)})`);
