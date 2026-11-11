@@ -42,6 +42,7 @@ import {
   Circle,
   Clock,
   ClockClockwise,
+  Cloud,
   CloudArrowDown,
   CloudArrowUp,
   Code,
@@ -132,7 +133,6 @@ import {
   SidebarSimple,
   SignIn,
   SignOut,
-  Signpost,
   SlidersHorizontal,
   SmileyWink,
   SpeakerHigh,
@@ -212,6 +212,7 @@ export const PiCheckCircleFill: Icon = weighted(CheckCircle, "fill", "PiCheckCir
 export const PiClockClockwiseFill: Icon = weighted(ClockClockwise, "fill", "PiClockClockwiseFill");
 export const PiClockFill: Icon = weighted(Clock, "fill", "PiClockFill");
 export const PiCircleFill: Icon = weighted(Circle, "fill", "PiCircleFill");
+export const PiCloudFill: Icon = weighted(Cloud, "fill", "PiCloudFill");
 export const PiCloudArrowDownFill: Icon = weighted(CloudArrowDown, "fill", "PiCloudArrowDownFill");
 export const PiCloudArrowUpFill: Icon = weighted(CloudArrowUp, "fill", "PiCloudArrowUpFill");
 export const PiCode: Icon = Code;
@@ -297,7 +298,6 @@ export const PiShieldWarningFill: Icon = weighted(ShieldWarning, "fill", "PiShie
 export const PiSignInBold: Icon = weighted(SignIn, "bold", "PiSignInBold");
 export const PiSignInFill: Icon = weighted(SignIn, "fill", "PiSignInFill");
 export const PiSignOutFill: Icon = weighted(SignOut, "fill", "PiSignOutFill");
-export const PiSignpost: Icon = Signpost;
 export const PiSlidersHorizontalFill: Icon = weighted(SlidersHorizontal, "fill", "PiSlidersHorizontalFill");
 export const PiSpeakerHighFill: Icon = weighted(SpeakerHigh, "fill", "PiSpeakerHighFill");
 export const PiSpeakerSimpleHighFill: Icon = weighted(SpeakerSimpleHigh, "fill", "PiSpeakerSimpleHighFill");
