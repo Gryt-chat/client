@@ -148,6 +148,7 @@ import {
   startNativeScreenCapture,
   stopNativeScreenCapture,
 } from "./screenCaptureManager";
+import { fixTaskbarPins } from "./taskbarPin";
 import { createUnknownAppQueue } from "./unknownApps";
 import {
   clockTime,
@@ -613,7 +614,16 @@ process.on("unhandledRejection", (reason) => {
 
 // Windows drops toasts from an app whose ID doesn't match its Start menu shortcut,
 // which the installer creates with the appId. The Store build gets its ID from the package.
-if (process.platform === "win32" && !process.windowsStore) app.setAppUserModelId("com.gryt.chat");
+if (process.platform === "win32" && !process.windowsStore) {
+  app.setAppUserModelId("com.gryt.chat");
+  if (app.isPackaged) {
+    const fixed = fixTaskbarPins(app.getPath("appData"), process.execPath, "com.gryt.chat", {
+      read: (path) => shell.readShortcutLink(path),
+      update: (path, appUserModelId) => shell.writeShortcutLink(path, "update", { ...shell.readShortcutLink(path), appUserModelId }),
+    });
+    if (fixed.length) startupLog(`Taskbar: gave ${fixed.length} pin(s) the app ID`);
+  }
+}
 
 // ── Deep link protocol ───────────────────────────────────────────────────
 
