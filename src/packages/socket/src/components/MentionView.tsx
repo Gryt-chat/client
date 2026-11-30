@@ -1,8 +1,11 @@
-import { type ReactNode, useContext } from "react";
+import { Popover } from "@gryt/ui";
+import { type ReactNode, useContext, useState } from "react";
 
 import { channelNamesFor, openChannelLink } from "@/lib/channelDirectory";
 import { PRIVATE_CHANNEL } from "@/lib/mentionTokens";
 
+import { MEMBER_CARD_POPUP } from "./memberCard/memberCardContext";
+import { MemberIdentityCard } from "./MemberIdentityCard";
 import { MentionViewerContext } from "./mentionViewerContext";
 
 
@@ -32,6 +35,7 @@ export function MentionPill({
   children: ReactNode;
 }) {
   const viewer = useContext(MentionViewerContext);
+  const [cardOpen, setCardOpen] = useState(false);
   let hitsMe = false;
   let label = children;
   let color: string | null = null;
@@ -47,14 +51,34 @@ export function MentionPill({
     hitsMe = !!viewer?.meId && viewer.meId === userId;
   }
 
+  const style = { ...pillStyle(hitsMe), ...(color ? { color } : null) };
+  const member = !roleId && userId ? viewer?.member?.(userId) : undefined;
+  if (!member) {
+    return (
+      <span className="chat-mention" data-mention-hit={hitsMe ? "true" : undefined} style={style}>
+        {label}
+      </span>
+    );
+  }
+
   return (
-    <span
-      className="chat-mention"
-      data-mention-hit={hitsMe ? "true" : undefined}
-      style={{ ...pillStyle(hitsMe), ...(color ? { color } : null) }}
-    >
-      {label}
-    </span>
+    <Popover.Root open={cardOpen} onOpenChange={setCardOpen}>
+      <Popover.Trigger
+        nativeButton={false}
+        render={<span role="button" tabIndex={0} className="chat-mention" data-mention-hit={hitsMe ? "true" : undefined} style={{ ...style, cursor: "pointer" }} />}
+      >
+        {label}
+      </Popover.Trigger>
+      {cardOpen && (
+        <Popover.Portal>
+          <Popover.Positioner side="right" align="start">
+            <Popover.Popup className={MEMBER_CARD_POPUP}>
+              <MemberIdentityCard member={member} serverHost={viewer?.host ?? undefined} />
+            </Popover.Popup>
+          </Popover.Positioner>
+        </Popover.Portal>
+      )}
+    </Popover.Root>
   );
 }
 
