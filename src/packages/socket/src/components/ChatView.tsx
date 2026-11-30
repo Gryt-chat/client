@@ -677,8 +677,9 @@ export const ChatView = memo(({
       massAllowed: conversationKind !== "dm",
       roles: new Map(roles.map((r) => [r.id, { name: r.name, color: r.color }])),
       channelName: (id: string, host: string | null) => names.get(host ?? serverHost ?? "")?.get(id) ?? null,
+      member: (id: string) => memberList?.[id],
     };
-  }, [serverDetailsList, serverHost, currentUserId, myRoleIds, suppressEveryone, conversationKind, roles]);
+  }, [serverDetailsList, serverHost, currentUserId, myRoleIds, suppressEveryone, conversationKind, roles, memberList]);
 
   const massViewer = mentionViewer.massAllowed ? mentionViewer : undefined;
 
