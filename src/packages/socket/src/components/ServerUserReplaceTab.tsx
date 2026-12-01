@@ -204,6 +204,9 @@ export function ServerUserReplaceTab({
     if (!accessToken) return toast.error("Join the server first.");
     if (!targetServerUserId) return toast.error("Select a user to replace.");
     if (!newGrytUserId.trim()) return toast.error("Enter the new Gryt User ID.");
+    if (members.some((m) => m.serverUserId === newGrytUserId.trim())) {
+      return toast.error("That\u2019s a member\u2019s server ID, not a Gryt User ID. Paste the ID from the new account.");
+    }
 
     setSubmitting(true);
     socket.emit("server:user:replace", {
