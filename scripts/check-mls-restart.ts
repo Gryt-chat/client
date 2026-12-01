@@ -120,6 +120,7 @@ function member(fake: FakeDeliveryService, who: "kari" | "mia") {
   const seen = new Set();
   const line = socketTo(fake, who);
   const messages = archive();
+  const delivered: string[] = [];
   const session = createMlsSession({
     fetchUpload: async () => new Uint8Array(),
     socket: line.socket,
@@ -134,9 +135,10 @@ function member(fake: FakeDeliveryService, who: "kari" | "mia") {
     seen: { has: (id: string) => seen.has(id), add: (id: string) => void seen.add(id) },
     ownPersonKey: derivePersonKeyPair(SEEDS[who], SCOPE).publicKey,
     newDevice: async () => createMlsDevice({ seed: SEEDS[who], scope: SCOPE, deviceName: who }),
+    onDelivered: (m) => delivered.push(m.content.id),
   });
   const texts = () => [...messages.rows.values()].sort((a, b) => a.sentAt - b.sentAt).map((m) => m.text);
-  return { session, line, messages, texts };
+  return { session, line, messages, texts, delivered };
 }
 
 async function until(what: string, check: () => boolean, ms = 5000) {
@@ -222,6 +224,19 @@ test("the transport answers offline without emitting while the socket is down", 
   assert.deepEqual(emitted, []);
   await kari.session.dispose();
   await assert.rejects(sending, (e: Error & { code?: string }) => e.code === "stopped");
+});
+
+test("only a new message from somebody else is delivered, which is what counts as unread", async () => {
+  const { dm, kari, mia } = await pair();
+  await kari.session.send(dm, "mia", { type: "reaction", id: "m0", emoji: "👍", action: "add" });
+  await kari.session.send(dm, "mia", { type: "edit", id: "m0", text: "edited" });
+  await kari.session.send(dm, "mia", { type: "message", id: "m1", text: "new" });
+  await kari.session.send(dm, "mia", { type: "delete", id: "m1" });
+  await mia.session.send(dm, "kari", { type: "message", id: "m2", text: "mine" });
+  await until("kari to read mia's", () => kari.texts().includes("mine"));
+  await until("mia to apply the delete", () => !mia.texts().includes("new"));
+  assert.deepEqual(mia.delivered, ["m0", "m1"]);
+  assert.deepEqual(kari.delivered, ["m2"]);
 });
 
 let failed = 0;

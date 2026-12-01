@@ -152,10 +152,11 @@ export function useSocketEvents(sockets: Sockets, deps: SocketEventDeps) {
   useEffect(() => { incrementUnreadRef.current = incrementUnread; }, [incrementUnread]);
   useEffect(() => { onTokenRefreshedRef.current = onTokenRefreshed; }, [onTokenRefreshed]);
 
-  /* An MLS message says nothing until it's decrypted, so it notifies from here rather
-     than from `chat:new`, whose line only stands in for it (GRYT-1517). */
+  /* An MLS message says nothing until it's decrypted, so it counts and notifies from here
+     rather than from `chat:new`, whose line only stands in for it (GRYT-1517). */
   useEffect(() => onMlsDelivered(({ host, conversationId, senderId, content }) => {
     if (content.type !== "message") return;
+    if (!isOnScreen(host, conversationId)) markChannelUnread(host, conversationId);
     const msg = { sender_server_id: senderId, conversation_id: conversationId, text: content.text, attachments: Object.keys(content.attachments ?? {}) };
     const notify = shouldNotifyForMessage(host, msg, {
       myId: getOwnServerUserId(host),
@@ -446,15 +447,6 @@ export function useSocketEvents(sockets: Sockets, deps: SocketEventDeps) {
       });
 
       // ---- Background chat notification (non-focused servers) ----
-
-      /* Unread for an MLS message counts from the log entry. Its `chat:new` is a
-         system line for older apps, dropped below (GRYT-1517). */
-      socket.on("mls:message", (entry: { kind?: string; conversationId?: string; senderServerUserId?: string }) => {
-        if (host === currentlyViewingServerRef.current?.host) return;
-        if (entry?.kind !== "application" || !entry.conversationId) return;
-        if (entry.senderServerUserId === getOwnServerUserId(host)) return;
-        markChannelUnread(host, entry.conversationId);
-      });
 
       socket.on("chat:new", (msg: BackgroundMessage) => {
         if (host === currentlyViewingServerRef.current?.host) return;
