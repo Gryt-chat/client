@@ -17,7 +17,7 @@ import { fakeDmsOn, fakeHistory } from "../dev/fakeDms";
 import { heldRoleIds } from "../lib/permissions";
 import { useMlsReportsTaken } from "../mls/serverMls";
 import { openedSealedHistory } from "../mls/shareHistory";
-import { dmComposer, isMlsPlaceholder, mergeTimeline, mlsNotice } from "../mls/timeline";
+import { dmComposer, editPath, isMlsPlaceholder, mergeTimeline, mlsNotice } from "../mls/timeline";
 import { type MlsAction, useMlsConversation } from "../mls/useMlsConversation";
 
 const NO_ACTIONS: MlsAction[] = [];
@@ -829,8 +829,9 @@ export function useChat({
 
   const editOnEitherPath = useCallback(
     (messageId: string, conversationId: string, newText: string) => {
-      if (shownMessages.find((m) => m.message_id === messageId)?.mls) editOverMls(messageId, newText);
-      else editMessage(messageId, conversationId, newText);
+      const path = editPath(shownMessages.find((m) => m.message_id === messageId));
+      if (path === "mls") editOverMls(messageId, newText);
+      else if (path === "server") editMessage(messageId, conversationId, newText);
     },
     [shownMessages, editOverMls, editMessage],
   );

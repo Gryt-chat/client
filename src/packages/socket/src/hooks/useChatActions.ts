@@ -147,7 +147,7 @@ export function useChatActions({
     if (!currentUserId) return;
     for (let i = chatMessages.length - 1; i >= 0; i--) {
       const msg = chatMessages[i];
-      if (msg.sender_server_id === currentUserId && msg.text && !msg.pending && !msg.failed) {
+      if (msg.sender_server_id === currentUserId && msg.text && !msg.sealed && !msg.pending && !msg.failed) {
         startEditing(msg);
         return;
       }
