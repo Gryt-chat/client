@@ -159,10 +159,10 @@ export async function sendOurCopy(host: string, conversationId: string, to: stri
   return shareHistory(source, (await openLocalArchive()).messages, conversationId, to);
 }
 
-type Delivered = { host: string; conversationId: string; senderId: string; content: MlsDmContent };
+type Delivered = { host: string; conversationId: string; senderId: string; content: MlsDmContent; live: boolean };
 const deliveredListeners = new Set<(message: Delivered) => void>();
 
-/** Live MLS messages from other people, once archived. Fires in the lock-holding tab only. */
+/** New MLS messages from other people, live or caught up on, once archived. Fires in the lock-holding tab only. */
 export function onMlsDelivered(listener: (message: Delivered) => void): () => void {
   deliveredListeners.add(listener);
   return () => deliveredListeners.delete(listener);

@@ -89,8 +89,8 @@ export interface MlsSessionOptions {
   newDevice: () => Promise<MlsDeviceRecord>;
   /** Your name here, for the line a DM shows on the other person's phone (GRYT-2275). */
   senderName?: () => string | null;
-  /** A message from somebody else that arrived live, once it's in the archive. For notifications. */
-  onDelivered?: (message: { conversationId: string; senderId: string; content: MlsDmContent }) => void;
+  /** A new message from somebody else, once it's in the archive. `live` is false for one caught up on. */
+  onDelivered?: (message: { conversationId: string; senderId: string; content: MlsDmContent; live: boolean }) => void;
   /** The server removed this device here. The driver has stopped; the caller wipes and gates. */
   onDeviceRemoved?: () => void;
   /** Who wants each MLS write to the archive right now: a running pairing's history tail. A
@@ -225,8 +225,9 @@ export function createMlsSession(options: MlsSessionOptions): MlsSession {
     }
     await apply(m.conversationId, m.senderServerUserId, m.senderDeviceId, content, Date.parse(m.createdAt) || Date.now());
     await archived(m.conversationId, content.id, m.seq, m.epoch);
-    if (pushed.delete(`${m.conversationId}:${m.seq}`) && content.type === "message" && m.senderServerUserId !== self) {
-      options.onDelivered?.({ conversationId: m.conversationId, senderId: m.senderServerUserId, content });
+    const live = pushed.delete(`${m.conversationId}:${m.seq}`);
+    if (content.type === "message" && m.senderServerUserId !== self) {
+      options.onDelivered?.({ conversationId: m.conversationId, senderId: m.senderServerUserId, content, live });
     }
     if (++handled % YIELD_EVERY === 0) await new Promise((resolve) => setTimeout(resolve, 0));
   }

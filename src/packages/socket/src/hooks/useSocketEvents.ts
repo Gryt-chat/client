@@ -32,6 +32,7 @@ import type {
 import { PiMicrophoneFill, PiMicrophoneSlashFill, PiSpeakerHighFill, PiSpeakerSlashFill } from "../../../../lib/icons";
 import type { MemberInfo } from "../components/MemberSidebar";
 import { heldRoleIds } from "../lib/permissions";
+import { deliveredDm } from "../mls/delivered";
 import { onMlsDelivered } from "../mls/serverMls";
 import type { Clients, ServerProfile } from "../types/clients";
 import { challengeHostMatches } from "../utils/challengeHost";
@@ -153,10 +154,11 @@ export function useSocketEvents(sockets: Sockets, deps: SocketEventDeps) {
   useEffect(() => { onTokenRefreshedRef.current = onTokenRefreshed; }, [onTokenRefreshed]);
 
   /* An MLS message says nothing until it's decrypted, so it counts and notifies from here
-     rather than from `chat:new`, whose line only stands in for it (GRYT-1517). */
-  useEffect(() => onMlsDelivered(({ host, conversationId, senderId, content }) => {
-    if (content.type !== "message") return;
-    if (!isOnScreen(host, conversationId)) markChannelUnread(host, conversationId);
+     rather than from `chat:new`. One caught up on after a reconnect counts but stays quiet. */
+  useEffect(() => onMlsDelivered(({ host, conversationId, senderId, content, live }) => {
+    const { count, alert } = deliveredDm({ content, live }, isOnScreen(host, conversationId));
+    if (count) markChannelUnread(host, conversationId);
+    if (!alert || content.type !== "message") return;
     const msg = { sender_server_id: senderId, conversation_id: conversationId, text: content.text, attachments: Object.keys(content.attachments ?? {}) };
     const notify = shouldNotifyForMessage(host, msg, {
       myId: getOwnServerUserId(host),
