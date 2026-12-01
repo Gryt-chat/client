@@ -501,7 +501,7 @@ export function useChat({
         }
       }
       handleNewMessage(msg, activeConversationId, cacheKeyFor, setMessageCache, setChatMessages, deletedIdsRef.current);
-      // Counted from `mls:message` instead: it's a system line standing in for one (GRYT-1517).
+      // Counted once decrypted instead: it's a system line standing in for one (GRYT-1517).
       if (isMlsPlaceholder(msg)) return;
 
       /* A thread reply is news about the thread. The store refuses to count the
@@ -646,14 +646,8 @@ export function useChat({
       setReconnectNonce((n) => n + 1);
     };
 
-    const onMlsEntry = (entry: { kind?: string; conversationId?: string; senderServerUserId?: string }) => {
-      if (entry?.kind !== "application" || !entry.conversationId || entry.senderServerUserId === currentUserId) return;
-      if (entry.conversationId !== activeConversationId) markChannelUnread(serverHost, entry.conversationId);
-    };
-
     currentConnection.on("connect", onConnect);
     currentConnection.on("chat:new", onNew);
-    currentConnection.on("mls:message", onMlsEntry);
     currentConnection.on("chat:history", onHistory);
     currentConnection.on("chat:reaction", onReaction);
     currentConnection.on("chat:deleted", onDeleted);
@@ -667,7 +661,6 @@ export function useChat({
     return () => {
       currentConnection.off("connect", onConnect);
       currentConnection.off("chat:new", onNew);
-      currentConnection.off("mls:message", onMlsEntry);
       currentConnection.off("chat:history", onHistory);
       currentConnection.off("chat:reaction", onReaction);
       currentConnection.off("chat:deleted", onDeleted);
