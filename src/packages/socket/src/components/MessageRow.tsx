@@ -212,7 +212,7 @@ export const MessageRow = memo(forwardRef<HTMLDivElement, MessageRowProps>(({
   // The server has no copy of an MLS message, so deletes and reactions go over MLS (GRYT-1524).
   const sentOverMls = mls && !m.pending && !m.failed;
   const canDelete = mls ? isOwnMessage && sentOverMls : !!canDeleteAny || (isOwnMessage && can("delete_own_messages"));
-  const canEdit = isOwnMessage && !!m.text && can("edit_own_messages") && !(mls && (m.pending || m.failed));
+  const canEdit = isOwnMessage && !!m.text && !m.sealed && can("edit_own_messages") && !(mls && (m.pending || m.failed));
   // Your own copy of somebody else's message, once the server takes one (GRYT-1557).
   const canReport = mls ? !!mlsReports && !isOwnMessage && sentOverMls && can("report_messages") : can("report_messages");
   const canReact = (!mls || sentOverMls) && can("add_reactions");

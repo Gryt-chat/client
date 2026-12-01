@@ -11,7 +11,7 @@ import type { ArchivedMessage } from "@/common";
 
 import type { AttachmentMeta } from "../src/packages/socket/src/components/chatUtils.tsx";
 
-const { archivedRow, dmComposer, isMlsPlaceholder, mergeTimeline, mlsNotice, mlsReportCopy, newMessage, sendFailure, withOpenedFiles } =
+const { archivedRow, dmComposer, editPath, isMlsPlaceholder, mergeTimeline, mlsNotice, mlsReportCopy, newMessage, sendFailure, withOpenedFiles } =
   await import("../src/packages/socket/src/mls/timeline.ts");
 const { createModeOnlySource } = await import("../src/packages/socket/src/mls/modeOnly.ts");
 const { applyMlsContent } = await import("../src/packages/socket/src/mls/applyContent.ts");
@@ -567,6 +567,14 @@ test("the composer holds only a DM waiting on its mode, refused, or with a chang
     held: true,
     archiveProblem: false,
   });
+});
+
+test("an edit never goes to the server in the clear for a sealed message", () => {
+  assert.equal(editPath({ sealed: "v1.ciphertext" }), null);
+  assert.equal(editPath({ mls: true }), "mls");
+  assert.equal(editPath({ sealed: null }), "server");
+  // A thread reply is not in the timeline, and threads are never sealed.
+  assert.equal(editPath(undefined), "server");
 });
 
 test("the device list puts this device first and names the ones no group shows", () => {

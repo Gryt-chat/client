@@ -146,6 +146,12 @@ export function dmComposer({
   return { path, held, archiveProblem: archiveFailed && held };
 }
 
+/** Where an edit goes. A sealed message has none: `chat:edit` would store the new text in the clear. */
+export function editPath(message: Pick<ChatMessage, "mls" | "sealed"> | undefined): "mls" | "server" | null {
+  if (message?.mls) return "mls";
+  return message?.sealed ? null : "server";
+}
+
 /** The line above the composer for a DM on, or held off, MLS. Null says nothing. */
 export function mlsNotice(
   mode: DmSealingMode | null,
