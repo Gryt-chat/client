@@ -607,6 +607,7 @@ export const ServerView = ({ dmSpace = false }: { dmSpace?: boolean }) => {
     socket: currentConnection,
     accessToken,
     isConnected: currentConnectionStatus === "connected",
+    serverUserId: currentServerUserId,
   });
 
   /* Conversations are read in the direct messages space, so clicking somebody
