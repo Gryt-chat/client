@@ -167,6 +167,9 @@ import {
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
+if (process.env.GRYT_USER_DATA_DIR) app.setPath("userData", process.env.GRYT_USER_DATA_DIR);
+if (process.env.GRYT_REMOTE_DEBUG_PORT) app.commandLine.appendSwitch("remote-debugging-port", process.env.GRYT_REMOTE_DEBUG_PORT);
+if (process.env.GRYT_FAKE_MEDIA) { app.commandLine.appendSwitch("use-fake-ui-for-media-stream"); app.commandLine.appendSwitch("use-fake-device-for-media-stream"); }
 
 // ── Startup logging ──────────────────────────────────────────────────────
 
