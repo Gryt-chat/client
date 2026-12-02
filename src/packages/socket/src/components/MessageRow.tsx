@@ -936,7 +936,7 @@ function ReactionBadges({
 }
 
 /* The bar is about this tall. Its width is measured, since the quick reactions vary. */
-const BAR_HEIGHT = 28;
+const BAR_HEIGHT = 44;
 
 /**
  * Where the hover bar goes: above a bubble's top-right end, or on the last line of
