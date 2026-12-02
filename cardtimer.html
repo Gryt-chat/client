@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Card timing</title>
+<style>
+  :root { --bg: #0f1014; --panel: #1a1c23; --line: #2c2f3a; --text: #e9e9f0; --muted: #9a9db0; --accent: #968ff8; --hold: #f2c45a; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.4 system-ui, sans-serif; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 24px; padding: 20px; max-width: 1100px; margin: 0 auto; }
+  @media (max-width: 760px) { main { grid-template-columns: minmax(0, 1fr); padding: 16px; } }
+  h1 { margin: 0 0 4px; font-size: 20px; }
+  p { margin: 0 0 12px; color: var(--muted); }
+  .step { display: grid; grid-template-columns: 70px 110px minmax(0, 1fr) 32px; gap: 8px; align-items: start; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); margin-bottom: 8px; }
+  .step.hold { border-color: color-mix(in oklch, var(--hold) 60%, var(--line)); }
+  label { display: flex; flex-direction: column; gap: 2px; font-size: 11px; font-weight: 700; color: var(--muted); }
+  input, select { font: 14px system-ui; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--text); width: 100%; box-sizing: border-box; }
+  .names { font-size: 12px; color: var(--muted); padding-top: 4px; overflow-wrap: anywhere; }
+  .names b { color: var(--text); font-weight: 600; }
+  .names i { color: var(--hold); font-style: normal; }
+  button { font: 600 14px system-ui; padding: 9px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--text); cursor: pointer; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #14121f; }
+  .x { padding: 4px; width: 32px; height: 32px; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0; }
+  .stage { position: sticky; top: 16px; }
+  .screen { aspect-ratio: 9 / 16; width: 100%; border-radius: 14px; overflow: hidden; background: #000; position: relative; }
+  .screen img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .label { position: absolute; left: 10px; bottom: 10px; padding: 3px 8px; border-radius: 6px; background: rgb(0 0 0 / .6); font-size: 12px; }
+  .total { font-variant-numeric: tabular-nums; color: var(--muted); }
+  .note { min-height: 20px; color: var(--accent); }
+  .order { display: flex; flex-direction: column; gap: 4px; margin-top: 16px; }
+  .card { display: grid; grid-template-columns: 28px minmax(0, 1fr) 36px 36px; gap: 6px; align-items: center; padding: 4px 6px; border-radius: 8px; border: 1px solid transparent; }
+  .card.hold .nm { color: var(--hold); }
+  .card.now, .names .now { background: color-mix(in oklch, var(--accent) 28%, transparent); border-color: var(--accent); border-radius: 6px; }
+  .card button { padding: 4px; height: 30px; }
+  .card .n { color: var(--muted); font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<main>
+  <section>
+    <h1>Card timing</h1>
+    <p>Cards play in member-list order. Each step takes the next cards and shows each one for that many hi-hats (one hat is 0.213 s). Yellow is a hold. Cards left over flip at half a hat.</p>
+    <div id="steps"></div>
+    <div class="bar">
+      <button id="add">Add step</button>
+      <button class="primary" id="play">Play</button>
+      <button id="save">Save to the edit</button>
+      <span class="total" id="total"></span>
+    </div>
+    <div class="note" id="note"></div>
+    <h2 style="font-size:15px;margin:16px 0 0">Order</h2>
+    <p>Out of member-list order, the member list behind the card jumps between cards.</p>
+    <div class="order" id="order"></div>
+    <button id="reset" style="margin-top:8px">Back to member-list order</button>
+  </section>
+  <aside class="stage">
+    <div class="screen"><img id="still" alt=""><span class="label" id="now"></span></div>
+  </aside>
+</main>
+<script type="module">
+const H = 0.21333, FLIP = 0.5, LEAD = 1.0;
+const SPEEDS = [0.25, 0.5, 1, 2, 3, 4, 6, 8, 12];
+const timing = await fetch("/__cards/timing").then((r) => r.json());
+const order = (await fetch("/motion-assets/cards/order.json").then((r) => r.json())).filter((c) => !c.off);
+const still = (slug) => `/motion-assets/cards/timer/cards-${slug}.jpg`;
+const listOrder = [...order];
+if (timing.cardOrder?.length) order.sort((a, b) => (timing.cardOrder.indexOf(a.slug) + 1 || 999) - (timing.cardOrder.indexOf(b.slug) + 1 || 999));
+let steps = timing.cardSteps.length ? timing.cardSteps : defaults();
+let current = null;
+const $ = (id) => document.getElementById(id);
+
+function defaults() {
+  const out = [];
+  for (const c of order) {
+    const h = c.video ? 4 : FLIP;
+    if (out.length && out.at(-1)[1] === h) out.at(-1)[0]++; else out.push([1, h]);
+  }
+  return out;
+}
+
+function perCard() {
+  const hats = steps.flatMap(([n, h]) => Array(Math.max(0, n)).fill(h));
+  return order.map((c, i) => ({ ...c, hats: hats[i] ?? FLIP }));
+}
+
+function render() {
+  const cards = perCard();
+  let k = 0;
+  $("steps").innerHTML = "";
+  steps.forEach(([n, h], i) => {
+    const these = cards.slice(k, k + n); k += n;
+    const row = document.createElement("div");
+    row.className = "step" + (h >= 2 ? " hold" : "");
+    row.innerHTML = `<label>Cards<input type="number" min="1" max="${order.length}" value="${n}"></label>
+      <label>Hats each<select>${SPEEDS.map((s) => `<option value="${s}" ${s === h ? "selected" : ""}>${s} (${(s * H).toFixed(2)} s)</option>`).join("")}</select></label>
+      <div class="names">${these.map((c) => `<span data-slug="${c.slug}">${c.video ? `<i>${c.name} ▶</i>` : `<b>${c.name}</b>`}</span>`).join(", ") || "no cards left"}</div>
+      <button class="x" title="Remove step" aria-label="Remove step">✕</button>`;
+    row.querySelector("input").onchange = (e) => { steps[i][0] = Math.max(1, Number(e.target.value) || 1); render(); };
+    row.querySelector("select").onchange = (e) => { steps[i][1] = Number(e.target.value); render(); };
+    row.querySelector(".x").onclick = () => { steps.splice(i, 1); render(); };
+    $("steps").append(row);
+  });
+  const left = cards.slice(k);
+  if (left.length) {
+    const tail = document.createElement("p");
+    tail.textContent = `Then ${left.length} more at half a hat: ${left.map((c) => c.name).join(", ")}`;
+    $("steps").append(tail);
+  }
+  const secs = cards.reduce((s, c) => s + c.hats * H, 0);
+  $("total").textContent = `${order.length} cards, ${secs.toFixed(2)} s`;
+  $("still").src = still(order[0].slug);
+  $("now").textContent = order[0].name;
+  $("order").innerHTML = "";
+  cards.forEach((c, i) => {
+    const row = document.createElement("div");
+    row.className = "card" + (c.hats >= 2 ? " hold" : "");
+    row.dataset.slug = c.slug;
+    row.innerHTML = `<span class="n">${i + 1}</span><span class="nm">${c.name}${c.video ? " ▶" : ""}</span><button aria-label="Move ${c.name} up">▲</button><button aria-label="Move ${c.name} down">▼</button>`;
+    const [up, down] = row.querySelectorAll("button");
+    up.onclick = () => swap(i, i - 1);
+    down.onclick = () => swap(i, i + 1);
+    row.onclick = (e) => { if (e.target.tagName !== "BUTTON") show(c); };
+    $("order").append(row);
+  });
+  mark();
+}
+
+function swap(i, j) {
+  if (j < 0 || j >= order.length) return;
+  [order[i], order[j]] = [order[j], order[i]];
+  render();
+}
+
+function show(c) {
+  current = c.slug;
+  $("still").src = still(c.slug);
+  $("now").textContent = c.name;
+  mark();
+}
+
+function mark() {
+  document.querySelectorAll("[data-slug]").forEach((el) => el.classList.toggle("now", el.dataset.slug === current));
+}
+
+$("reset").onclick = () => { order.splice(0, order.length, ...listOrder); render(); };
+
+$("add").onclick = () => { steps.push([1, 4]); render(); };
+
+const ctx = new AudioContext();
+const sounds = {};
+for (const n of ["ui_button_simple_click_03", "ui_button_simple_click_05", "ui_button_simple_click_07", "ui_menu_popup_01", "whoosh_swish_small_02"]) {
+  fetch(`/motion-assets/cards/timer/${n}.wav`).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)).then((a) => { sounds[n] = a; }).catch(() => {});
+}
+const song = new Audio("/motion-assets/cards/timer/song.m4a");
+song.volume = 0.7;
+const blip = (name, at, gain) => {
+  if (!sounds[name]) return;
+  const s = ctx.createBufferSource(), g = ctx.createGain();
+  s.buffer = sounds[name]; g.gain.value = gain; s.connect(g).connect(ctx.destination); s.start(at);
+};
+
+let playing = false;
+$("play").onclick = async () => {
+  if (playing) { song.pause(); playing = false; $("play").textContent = "Play"; return; }
+  await ctx.resume();
+  const cards = perCard();
+  cards.forEach((c) => { const i = new Image(); i.src = still(c.slug); });
+  let t = 0;
+  const cuts = cards.map((c) => { const at = t; t += c.hats * H; return { ...c, at }; });
+  song.currentTime = timing.songStart + timing.start - LEAD;
+  song.play().catch(() => {});
+  const t0 = ctx.currentTime + LEAD;
+  cuts.forEach((c, i) => {
+    if (c.hats >= 2) { blip("whoosh_swish_small_02", t0 + c.at - 0.14, 0.55); blip("ui_menu_popup_01", t0 + c.at, 0.8); }
+    else blip(`ui_button_simple_click_0${[3, 5, 7][i % 3]}`, t0 + c.at, 0.7);
+  });
+  playing = true; $("play").textContent = "Stop";
+  const began = performance.now();
+  const timer = setInterval(() => {
+    const now = (performance.now() - began) / 1000 - LEAD;
+    if (!playing || now > t + 1) { clearInterval(timer); song.pause(); playing = false; $("play").textContent = "Play"; return; }
+    const c = [...cuts].reverse().find((x) => x.at <= now) ?? cuts[0];
+    if (current !== c.slug) show(c);
+  }, 10);
+};
+
+$("save").onclick = async () => {
+  const r = await fetch("/__cards/timing", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cardSteps: steps, cardOrder: order.map((c) => c.slug) }) });
+  $("note").textContent = r.ok ? "Saved. Tell Claude to render, and the edit uses these steps." : `Couldn't save: ${await r.text()}`;
+};
+
+render();
+</script>
+</body>
+</html>

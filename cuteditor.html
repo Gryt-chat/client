@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cut editor</title>
+<style>
+  :root { --bg: #0f1014; --panel: #1a1c23; --line: #2c2f3a; --text: #e9e9f0; --muted: #9a9db0; --accent: #968ff8; --kick: #f2c45a; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.4 system-ui, sans-serif; }
+  main { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 16px; padding: 16px; }
+  @media (max-width: 760px) { main { grid-template-columns: minmax(0, 1fr); } }
+  h1 { margin: 0 0 4px; font-size: 18px; }
+  p { margin: 0 0 10px; color: var(--muted); font-size: 13px; }
+  .screen { aspect-ratio: 9 / 16; width: 100%; border-radius: 12px; overflow: hidden; background: #000; position: relative; }
+  .screen img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .label { position: absolute; left: 8px; bottom: 8px; padding: 3px 8px; border-radius: 6px; background: rgb(0 0 0 / .65); font-size: 12px; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 10px; }
+  button, select { font: 600 13px system-ui; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--text); cursor: pointer; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #14121f; }
+  label { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+  .wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+  canvas { display: block; touch-action: none; }
+  .note { min-height: 18px; color: var(--accent); font-size: 13px; }
+  .time { font-variant-numeric: tabular-nums; color: var(--muted); }
+  .screen video { width: 100%; height: 100%; object-fit: cover; display: block; position: absolute; inset: 0; }
+  .sel { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0 0; min-height: 38px; }
+  .cardpick, .themepick { position: relative; }
+  .cardpick.off > :first-child { filter: grayscale(1) brightness(.45); }
+  .themepick.off > :first-child { filter: brightness(.6); }
+  .cardpick.off::after, .themepick.off::after { content: "Off"; position: absolute; top: 8px; left: 8px; padding: 1px 6px; border-radius: 6px; background: rgb(0 0 0 / .75); font: 600 11px system-ui; color: var(--muted); }
+  .cardpick:not(.off), .themepick:not(.off) { border-color: color-mix(in oklch, var(--accent) 55%, var(--line)) !important; }
+</style>
+</head>
+<body>
+<main>
+  <aside>
+    <div class="screen"><img id="still" alt=""><video id="vid" muted playsinline preload="auto"></video><div id="shade" style="position:absolute;inset:0;background:#000;opacity:0;pointer-events:none"></div><span class="label" id="now"></span></div>
+  </aside>
+  <section>
+    <h1>Cut editor</h1>
+    <p>Drag a cut (purple) to move it, click it to select it. Play, then press <b>T</b> to put the next cut at the playhead, or <b>K</b> to mark a kick (yellow). Shift-click a kick to remove it, Alt-click a cut to delete it. The gold line is where the card flick starts; drag it like a cut. The bottom lane is a black layer over the cuts: <b>Add black</b> puts one at the playhead, drag it to move it, click it to set its length and fades.</p>
+    <div class="bar">
+      <button class="primary" id="play">Play</button>
+      <label>Snap <select id="snap"><option value="0">Off</option><option value="f">Frame</option><option value="1" selected>Hi-hat</option><option value="4">Beat</option><option value="k">Kicks</option></select></label>
+      <label>Zoom <input type="range" id="zoom" min="40" max="3000" value="140"></label>
+      <button id="black">Add black</button>
+      <button id="save">Save to the edit</button>
+      <button id="render">Save and render</button>
+      <span class="time" id="clock">0.00 s</span>
+    </div>
+    <div class="note" id="note"></div>
+    <pre id="progress" style="white-space:pre-wrap;color:var(--muted);font-size:12px;margin:6px 0"></pre>
+    <video id="result" controls playsinline style="display:none;max-width:360px;width:100%;border-radius:12px"></video>
+    <div class="wrap" id="wrap"><canvas id="cv" height="240"></canvas></div>
+    <div class="sel" id="sel"></div>
+    <h2 style="font-size:15px;margin:18px 0 4px">Cards and themes</h2>
+    <p>Untick a card to leave it out. The new length shows after the next render.</p>
+    <div class="bar">
+      <label>Each card <input id="chats" type="number" min="0.25" step="0.25" style="width:64px"> hats</label>
+      <label>Each theme <input id="thats" type="number" min="0.25" step="0.25" style="width:64px"> hats</label>
+      <span class="time" id="clen"></span>
+    </div>
+    <div id="cardlist" style="display:flex;flex-wrap:wrap;gap:6px"></div>
+    <p style="margin-top:14px">Themes play in this order. Tick one to add it at the end; a theme without a preview gets rendered first, a few minutes.</p>
+    <div id="themelist" style="display:flex;flex-wrap:wrap;gap:6px"></div>
+  </section>
+</main>
+<script type="module">
+const H = 0.21333, $ = (id) => document.getElementById(id);
+const data = await fetch("/__cards/cuts").then((r) => r.json());
+let blacks = (data.blacks ?? []).map((b) => ({ ...b })), selB = null;
+let cuts = data.cuts.map((c) => ({ ...c })), blockStart = data.blockStart, kicks = data.kicks ?? [];
+const total = data.end + data.hold;
+$("zoom").max = String(Math.floor(32000 / total)); // a canvas wider than ~32k px stops drawing
+const still = (shot) => `/motion-assets/cards/timer/shot-${shot}.jpg`;
+const cv = $("cv"), g = cv.getContext("2d");
+let pps = 140, head = 0, playing = false, nextTap = 0, selected = null, shown = null;
+const vid = $("vid");
+
+const song = new Audio("/motion-assets/cards/timer/song.m4a");
+song.volume = 0.6;
+const ctx = new AudioContext();
+let peaks = [];
+fetch("/motion-assets/cards/timer/song.m4a").then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)).then((buf) => {
+  const ch = buf.getChannelData(0), sr = buf.sampleRate, step = Math.round(sr / 200);
+  const from = Math.round(data.songStart * sr);
+  peaks = Array.from({ length: Math.ceil(total * 200) }, (_, i) => { let m = 0; for (let j = from + i * step; j < from + (i + 1) * step && j < ch.length; j++) m = Math.max(m, Math.abs(ch[j])); return m; });
+  draw();
+});
+
+const snapT = (t) => {
+  const s = $("snap").value;
+  if (s === "0") return t;
+  if (s === "f") return Math.round(t * 60) / 60;
+  if (s === "k") return kicks.length ? kicks.reduce((a, b) => (Math.abs(b - t) < Math.abs(a - t) ? b : a)) : t;
+  const q = H * Number(s);
+  return Math.round(t / q) * q;
+};
+const X = (t) => t * pps + 10, LANE = 194;
+const T = (x) => (x - 10) / pps;
+
+function draw() {
+  cv.width = Math.ceil(total * pps) + 20;
+  const h = cv.height;
+  g.clearRect(0, 0, cv.width, h);
+  // Zoomed in far enough, a faint tick per frame.
+  if (pps >= 400) { g.fillStyle = "#1d1f26"; for (let f = 0; f / 60 <= total; f++) g.fillRect(X(f / 60), 0, 1, h); }
+  for (let k = 0; k * H <= total; k++) {
+    g.fillStyle = k % 4 === 0 ? "#3a3e4d" : "#24272f";
+    g.fillRect(X(k * H), 0, 1, h);
+  }
+  const tints = [["rgb(150 143 248 / .3)", "#968ff8"], ["rgb(58 209 198 / .26)", "#3ad1c6"]];
+  cuts.forEach((c, i) => {
+    const end = cuts[i + 1]?.t ?? blockStart, [band, bar] = c.shot === "black" || c.shot === "fade" ? ["rgb(0 0 0 / .75)", "#000"] : tints[i % 2];
+    g.fillStyle = band; g.fillRect(X(c.t), 0, (end - c.t) * pps, h);
+    g.fillStyle = bar; g.fillRect(X(c.t) + 1, 0, Math.max(1, (end - c.t) * pps - 2), 8);
+  });
+  g.fillStyle = "rgb(242 196 90 / .12)"; g.fillRect(X(blockStart), 0, (total - blockStart) * pps, h);
+  g.fillStyle = "#4a5068";
+  peaks.forEach((p, i) => { const x = X(i / 200), a = p * 60; g.fillRect(x, 110 - a, Math.max(1, pps / 200), a * 2); });
+  g.fillStyle = "#f2c45a";
+  kicks.forEach((t) => g.fillRect(X(t) - 1, 150, 3, 40));
+  cuts.forEach((c, i) => {
+    const end = cuts[i + 1]?.t ?? blockStart;
+    if (c === selected) { g.fillStyle = "rgb(150 143 248 / .18)"; g.fillRect(X(c.t), 0, (end - c.t) * pps, 150); }
+    if (c.shot === "black") { g.fillStyle = "rgb(0 0 0 / .7)"; g.fillRect(X(c.t), 0, (end - c.t) * pps, 150); }
+    const fl = c.shot === "fade" ? end - c.t : c.fade ? Math.min(end - c.t, 0.5) : 0;
+    if (fl) { const x0 = X(end - fl), gr = g.createLinearGradient(x0, 0, X(end), 0); gr.addColorStop(0, "rgb(0 0 0 / 0)"); gr.addColorStop(1, "rgb(0 0 0 / .85)"); g.fillStyle = gr; g.fillRect(x0, 0, fl * pps, 150); }
+    g.fillStyle = c === selected ? "#ffffff" : "#968ff8";
+    g.fillRect(X(c.t) - 1, 0, 3, 150);
+    g.save();
+    g.translate(X(c.t) + 4, 4);
+    g.fillStyle = "#e9e9f0";
+    g.font = "11px system-ui";
+    const row = (i % 3) * 26;
+    g.fillText(c.shot, 0, 10 + row);
+    g.fillStyle = "#9a9db0";
+    g.fillText(`${(end - c.t).toFixed(2)} s`, 0, 22 + row);
+    g.restore();
+  });
+  g.fillStyle = "#f2c45a";
+  g.fillRect(X(blockStart) - 1, 0, 3, h);
+  g.fillText("cards →", X(blockStart) + 4, 60);
+  g.fillStyle = "#16171d"; g.fillRect(0, LANE, cv.width, 44);
+  g.fillStyle = "#9a9db0"; g.font = "11px system-ui"; g.fillText("Black layer", 14, LANE + 14);
+  blacks.forEach((b) => {
+    const gr = g.createLinearGradient(X(b.t), 0, X(b.t + b.dur), 0), a = (u) => `rgb(0 0 0 / ${u})`;
+    gr.addColorStop(0, a(b.in ? 0 : 1)); gr.addColorStop(Math.min(1, (b.in || 0) / b.dur), a(1)); gr.addColorStop(Math.max(0, 1 - (b.out || 0) / b.dur), a(1)); gr.addColorStop(1, a(b.out ? 0 : 1));
+    g.fillStyle = gr; g.fillRect(X(b.t), LANE + 18, b.dur * pps, 24);
+    g.strokeStyle = b === selB ? "#ffffff" : "#5a5f73"; g.strokeRect(X(b.t) + 0.5, LANE + 18.5, b.dur * pps - 1, 23);
+  });
+  g.fillStyle = "#ff4655";
+  g.fillRect(X(head), 0, 2, h);
+}
+
+function show(t) {
+  head = t;
+  $("clock").textContent = `${t.toFixed(2)} s`;
+  const sorted = [...cuts].sort((a, b) => a.t - b.t), ci = sorted.findLastIndex((x) => x.t <= t), cut = sorted[ci];
+  const end = sorted[ci + 1]?.t ?? blockStart;
+  // A "fade" cut keeps the clip before it running; both kinds dim the preview the way the render will.
+  const c = cut?.shot === "fade" ? sorted[ci - 1] : cut;
+  const prevFade = cut?.shot === "fade" && sorted[ci - 1]?.fade, nextFade = sorted[ci + 1]?.shot === "fade" && cut?.fade;
+  const fEnd = nextFade ? sorted[ci + 2]?.t ?? blockStart : end, fStart = prevFade ? sorted[ci - 1].t : nextFade ? cut.t : null;
+  const fl = fStart !== null ? fEnd - fStart : cut?.shot === "fade" ? end - cut.t : cut?.fade ? Math.min(end - cut.t, 0.5) : 0;
+  const fadeEnd = fStart !== null ? fEnd : end;
+  const b = blacks.find((v) => t >= v.t && t < v.t + v.dur);
+  $("shade").style.opacity = b ? String(Math.min(1, b.in ? (t - b.t) / b.in : 1, b.out ? (b.t + b.dur - t) / b.out : 1)) : "0";
+  vid.style.opacity = $("still").style.opacity = fl ? String(Math.max(0, Math.min(1, (fadeEnd - t) / fl))) : "1";
+  const shot = t >= blockStart ? "cards" : c?.shot;
+  if (shot && shot !== "cards" && !$("still").src.endsWith(still(shot))) $("still").src = still(shot);
+  $("now").textContent = shot ?? "";
+  if (shot && shot !== "cards" && c) {
+    const at = (c.in ?? 0.3) + (t - c.t);
+    // Until the new clip has seeked, the old clip's last frame would show through; the new still sits under it instead.
+    if (shown !== c) { shown = c; vid.style.visibility = "hidden"; vid.onseeked = () => (vid.style.visibility = "visible"); vid.src = `/__clips/${shot}.mp4`; vid.currentTime = at; if (playing) vid.play().catch(() => {}); }
+    else if (!playing || Math.abs(vid.currentTime - at) > 0.25) vid.currentTime = at;
+    vid.style.display = "block";
+  } else { vid.style.display = "none"; shown = null; vid.pause(); }
+  draw();
+}
+
+let drag = null;
+cv.addEventListener("pointerdown", (e) => {
+  const x = e.offsetX, t = T(x);
+  if (e.offsetY >= LANE) {
+    const hb = blacks.find((v) => x >= X(v.t) && x <= X(v.t + v.dur));
+    if (hb && e.altKey) { blacks.splice(blacks.indexOf(hb), 1); selB = null; renderSel(); draw(); return; }
+    if (hb) { selB = hb; selected = null; drag = { black: hb, off: t - hb.t }; renderSel(); cv.setPointerCapture(e.pointerId); return; }
+    selB = null; renderSel(); song.currentTime = data.songStart + t; show(t); return;
+  }
+  if (e.shiftKey) { const k = kicks.findIndex((v) => Math.abs(X(v) - x) < 6); if (k >= 0) { kicks.splice(k, 1); draw(); return; } }
+  const hit = cuts.find((c) => Math.abs(X(c.t) - x) < 6) ?? null;
+  if (hit && e.altKey) { cuts.splice(cuts.indexOf(hit), 1); selected = null; renderSel(); draw(); return; }
+  if (Math.abs(X(blockStart) - x) < 6) drag = "block";
+  else { drag = hit; if (hit) { selected = hit; selB = null; renderSel(); } }
+  if (drag) cv.setPointerCapture(e.pointerId);
+  else { song.currentTime = data.songStart + t; show(t); }
+});
+cv.addEventListener("pointermove", (e) => {
+  if (!drag) return;
+  const t = Math.max(0, Math.min(total, snapT(T(e.offsetX))));
+  if (drag.black) drag.black.t = Math.max(0, snapT(T(e.offsetX) - drag.off));
+  else if (drag === "block") blockStart = t; else drag.t = t;
+  draw();
+});
+cv.addEventListener("pointerup", () => { drag = null; cuts.sort((a, b) => a.t - b.t); renderSel(); draw(); });
+
+function renderSel() {
+  const el = $("sel");
+  if (selB) {
+    el.innerHTML = `<b>Black</b> <span class="time">${selB.t.toFixed(2)} s, ${selB.dur.toFixed(2)} s long</span>
+      <button data-d="-1">− hat</button><button data-d="1">+ hat</button>
+      <label>Fade in <input id="bin" type="number" min="0" step="0.05" value="${(selB.in || 0).toFixed(2)}" style="width:70px"> s</label><label>Fade out <input id="bout" type="number" min="0" step="0.05" value="${(selB.out || 0).toFixed(2)}" style="width:70px"> s</label>
+      <button id="bdel">Delete</button>`;
+    el.querySelectorAll("button[data-d]").forEach((x) => (x.onclick = () => { selB.dur = Math.max(H / 2, selB.dur + Number(x.dataset.d) * H); selB.in = Math.min(selB.in || 0, selB.dur); selB.out = Math.min(selB.out || 0, selB.dur); renderSel(); draw(); }));
+    $("bin").oninput = (e) => { selB.in = Math.max(0, Math.min(selB.dur, Number(e.target.value) || 0)); draw(); };
+    $("bout").oninput = (e) => { selB.out = Math.max(0, Math.min(selB.dur, Number(e.target.value) || 0)); draw(); };
+    $("bdel").onclick = () => { blacks.splice(blacks.indexOf(selB), 1); selB = null; renderSel(); draw(); };
+    return;
+  }
+  if (!selected) { el.innerHTML = ""; return; }
+  const i = cuts.indexOf(selected), end = cuts[i + 1]?.t ?? blockStart;
+  el.innerHTML = `<b>${selected.shot}</b> <span class="time">${selected.t.toFixed(2)} s, ${(end - selected.t).toFixed(2)} s long</span>
+    <button data-d="-1">− hat</button><button data-d="1">+ hat</button>
+    <label><input type="checkbox" id="ripple" ${ripple ? "checked" : ""}> Move later clips too</label>
+    ${selected.shot === "black" || selected.shot === "fade" ? "" : `<label><input type="checkbox" id="fadeout" ${selected.fade ? "checked" : ""}> Fade out</label>`}
+    <button id="cdel">Delete cut</button>`;
+  $("cdel").onclick = () => { cuts.splice(cuts.indexOf(selected), 1); selected = null; renderSel(); draw(); };
+  el.querySelectorAll("button[data-d]").forEach((b) => (b.onclick = () => resize(Number(b.dataset.d) * H)));
+  $("ripple").onchange = (e) => { ripple = e.target.checked; };
+  if ($("fadeout")) $("fadeout").onchange = (e) => { if (e.target.checked) selected.fade = true; else delete selected.fade; draw(); };
+}
+let ripple = true;
+function resize(d) {
+  const i = cuts.indexOf(selected), next = cuts[i + 1];
+  const end = next?.t ?? blockStart;
+  if (end - selected.t + d < H / 2) return;
+  if (ripple) { cuts.slice(i + 1).forEach((c) => (c.t += d)); blockStart += d; }
+  else if (next) next.t += d;
+  else blockStart += d;
+  renderSel(); draw();
+}
+$("black").onclick = () => {
+  const b = { t: snapT(head), dur: H * 2, in: H * 2, out: 0 };
+  blacks.push(b); selB = b; selected = null; renderSel(); draw();
+};
+
+$("zoom").oninput = (e) => { pps = Number(e.target.value); draw(); $("wrap").scrollLeft = X(head) - $("wrap").clientWidth / 2; };
+$("play").onclick = async () => {
+  if (playing) { song.pause(); vid.pause(); playing = false; $("play").textContent = "Play"; return; }
+  await ctx.resume();
+  song.currentTime = data.songStart + head;
+  song.play().catch(() => {});
+  playing = true; $("play").textContent = "Stop";
+  shown = null;
+  const began = performance.now(), from = head;
+  const tick = setInterval(() => {
+    if (!playing) return clearInterval(tick);
+    const t = from + (performance.now() - began) / 1000;
+    if (t > total) { song.pause(); playing = false; $("play").textContent = "Play"; return clearInterval(tick); }
+    show(t);
+    const w = $("wrap");
+    if (X(t) > w.scrollLeft + w.clientWidth - 80) w.scrollLeft = X(t) - 80;
+  }, 16);
+};
+document.addEventListener("keydown", (e) => {
+  if (e.target.tagName === "INPUT" || e.target.tagName === "SELECT") return;
+  if (e.key === " ") { e.preventDefault(); $("play").click(); }
+  if (e.key === "k" || e.key === "K") { kicks.push(+head.toFixed(3)); kicks.sort((a, b) => a - b); draw(); }
+  if (e.key === "t" || e.key === "T") {
+    const order = [...cuts].sort((a, b) => a.t - b.t);
+    if (!playing) nextTap = order.findIndex((c) => c.t >= head);
+    const c = order[Math.max(0, nextTap)];
+    if (c) { c.t = snapT(head); nextTap++; cuts.sort((a, b) => a.t - b.t); draw(); }
+  }
+});
+$("save").onclick = async () => {
+  const r = await fetch("/__cards/cuts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cuts: cuts.map((c) => ({ ...c, t: Math.round(c.t * 1000) / 1000 })), blockStart: Math.round(blockStart * 1000) / 1000, kicks, blacks: blacks.map((b) => ({ t: +b.t.toFixed(3), dur: +b.dur.toFixed(3), in: +(b.in || 0).toFixed(3), out: +(b.out || 0).toFixed(3) })) }) });
+  const on = deck.filter((c) => !off.has(c.slug)).length;
+  const r2 = await fetch("/__cards/timing", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cardSteps: [[Math.max(on, 1), Number($("chats").value) || 1]], cardsOff: [...off], themesOn, themeHats: Number($("thats").value) || 1 }) });
+  $("note").textContent = r.ok && r2.ok ? "Saved." : `Couldn't save: ${await (r.ok ? r2 : r).text()}`;
+};
+let poll = null;
+function watch() {
+  clearInterval(poll);
+  poll = setInterval(async () => {
+    const r = await fetch("/__cards/render").then((x) => x.json());
+    const time = `${Math.floor(r.elapsed / 60)}:${String(r.elapsed % 60).padStart(2, "0")}`;
+    $("progress").textContent = `${r.running ? "Rendering" : r.ok ? "Done" : "Failed"} ${r.version}, ${time}\n${r.log.join("\n")}`;
+    if (r.running) return;
+    clearInterval(poll);
+    if (r.ok) { $("result").src = `/__clips/latest-render.mp4?${Date.now()}`; $("result").style.display = "block"; $("note").textContent = `gryt-teaser-${r.version}-preview.mp4 is in the teaser folder.`; }
+  }, 1000);
+}
+// A second click while one runs just shows the one already going.
+$("render").onclick = async () => {
+  const now = await fetch("/__cards/render").then((x) => x.json());
+  if (!now.running) { await $("save").onclick(); await fetch("/__cards/render", { method: "POST" }); $("result").style.display = "none"; }
+  else $("note").textContent = `${now.version} is still rendering, showing its progress.`;
+  watch();
+};
+fetch("/__cards/render").then((x) => x.json()).then((r) => r.running && watch());
+cuts.forEach((c) => { new Image().src = still(c.shot); });
+const timing = await fetch("/__cards/timing").then((r) => r.json());
+const deck = await fetch(`/motion-assets/cards/order.json?${Date.now()}`).then((r) => r.json());
+const off = new Set(timing.cardsOff);
+$("chats").value = timing.cardSteps[0]?.[1] ?? 1;
+const slugOf = (t) => t.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+let themesOn = timing.themesOn ?? Array.from({ length: timing.themeCount }, (_, i) => timing.themes[(i * 3) % timing.themes.length]);
+function themeList() {
+  const rest = timing.themes.filter((t) => !themesOn.includes(t));
+  $("themelist").innerHTML = [...themesOn, ...rest].map((t) => `<label class="themepick" style="flex-direction:column;align-items:stretch;gap:4px;width:84px;padding:4px;border:1px solid var(--line);border-radius:10px;cursor:pointer" ${themesOn.includes(t) ? "" : 'data-off'}>
+    <img src="/__clips/channels-${slugOf(t)}.mp4?thumb=1" alt="" onerror="this.style.visibility='hidden'" style="width:100%;aspect-ratio:3/4;object-fit:cover;object-position:30% 62%;border-radius:6px;background:#000">
+    <span style="display:flex;gap:4px;align-items:center;font-size:11px;color:var(--text);overflow:hidden;white-space:nowrap"><input type="checkbox" data-theme="${t}" ${themesOn.includes(t) ? "checked" : ""}>${themesOn.includes(t) ? `${themesOn.indexOf(t) + 1}. ` : ""}${t}</span></label>`).join("");
+  $("themelist").querySelectorAll("[data-off]").forEach((l) => l.classList.add("off"));
+  $("themelist").querySelectorAll("input").forEach((i) => (i.onchange = () => { themesOn = i.checked ? [...themesOn, i.dataset.theme] : themesOn.filter((t) => t !== i.dataset.theme); themeList(); cardsLen(); }));
+}
+$("thats").value = timing.themeHats;
+function cardsLen() {
+  const on = deck.filter((c) => !off.has(c.slug)).length;
+  $("clen").textContent = `${on} cards, ${(on * $("chats").value * H).toFixed(2)} s + ${themesOn.length} themes, ${(themesOn.length * $("thats").value * H).toFixed(2)} s`;
+}
+$("cardlist").innerHTML = deck.map((c) => `<label class="cardpick" style="flex-direction:column;align-items:stretch;gap:4px;width:84px;padding:4px;border:1px solid var(--line);border-radius:10px;cursor:pointer">
+  <span role="img" aria-label="${c.name}'s card" style="display:block;width:100%;aspect-ratio:3/4;border-radius:6px;background:#000 url('/motion-assets/cards/timer/cards-${c.slug}.jpg') 78% 46% / 230% auto no-repeat"></span>
+  <span style="display:flex;gap:4px;align-items:center;font-size:11px;color:var(--text);overflow:hidden;white-space:nowrap"><input type="checkbox" data-slug="${c.slug}" ${off.has(c.slug) ? "" : "checked"}>${c.name}${c.video ? " ▶" : ""}</span></label>`).join("");
+const dim = () => $("cardlist").querySelectorAll(".cardpick").forEach((l) => l.classList.toggle("off", !l.querySelector("input").checked));
+$("cardlist").querySelectorAll("input").forEach((i) => (i.onchange = () => { i.checked ? off.delete(i.dataset.slug) : off.add(i.dataset.slug); cardsLen(); dim(); }));
+dim();
+themeList();
+["chats", "thats"].forEach((id) => ($(id).oninput = cardsLen));
+cardsLen();
+show(0);
+</script>
+</body>
+</html>
