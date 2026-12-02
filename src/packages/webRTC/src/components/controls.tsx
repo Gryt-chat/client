@@ -23,6 +23,7 @@ import { liftScreenCapture, qualityBox } from "../utils/streamQuality";
 import { CallControlButton, LEAVE_CLASS } from "./CallControlButton";
 import { CameraControl } from "./CameraControl";
 import { controlState } from "./controlState";
+import { MicMenu } from "./MicMenu";
 import { ScreenAudioSourcesModal } from "./ScreenAudioSourcesModal";
 import { ScreenShareControl } from "./ScreenShareControl";
 
@@ -447,6 +448,8 @@ export function Controls({ onDisconnect }: ControlsProps) {
             an empty bubble on hover and kept it anchored to whichever control
             you hovered previously.
           */}
+          <div className="flex items-center rounded-full bg-gryt-neutral-5 pl-1">
+          <MicMenu />
           <MaybeTooltip content={isServerMuted ? "Server muted by admin" : null}>
             <CallControlButton
               size={BAR_SIZE}
@@ -457,6 +460,7 @@ export function Controls({ onDisconnect }: ControlsProps) {
               {(isMuted || isServerMuted) ? <PiMicrophoneSlashFill size={BAR_ICON} /> : <PiMicrophoneFill size={BAR_ICON} />}
             </CallControlButton>
           </MaybeTooltip>
+          </div>
 
           <MaybeTooltip content={isServerDeafened ? "Server deafened by admin" : null}>
             <CallControlButton
