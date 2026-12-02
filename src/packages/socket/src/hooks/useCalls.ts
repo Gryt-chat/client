@@ -27,6 +27,7 @@ interface UseCallsParams {
   socket: Socket | null;
   accessToken: string | null;
   isConnected: boolean;
+  serverUserId?: string;
 }
 
 interface UseCallsResult {
@@ -47,7 +48,7 @@ interface UseCallsResult {
   accept: () => IncomingCall | null;
 }
 
-export function useCalls({ socket, accessToken, isConnected }: UseCallsParams): UseCallsResult {
+export function useCalls({ socket, accessToken, isConnected, serverUserId }: UseCallsParams): UseCallsResult {
   const [incoming, setIncoming] = useState<IncomingCall | null>(null);
   const [outgoing, setOutgoing] = useState<IncomingCall | null>(null);
 
@@ -73,7 +74,7 @@ export function useCalls({ socket, accessToken, isConnected }: UseCallsParams): 
 
       // Only the caller's end is worth saying out loud, and only when nobody
       // took it. "Answered" is followed by being in a call, which says itself.
-      if (payload.reason === "declined") toast("Call declined");
+      if (payload.reason === "declined" && payload.ended_by !== serverUserId) toast("Call declined");
       if (payload.reason === "timeout") toast("No answer");
     };
 
@@ -93,7 +94,7 @@ export function useCalls({ socket, accessToken, isConnected }: UseCallsParams): 
       socket.off("call:withdrawn", onWithdrawn);
       socket.off("call:error", onError);
     };
-  }, [socket, accessToken, isConnected]);
+  }, [socket, accessToken, isConnected, serverUserId]);
 
   // A server from before calls sends none of these, so both stay null. Switching
   // servers must not leave the last one's ring on screen.
