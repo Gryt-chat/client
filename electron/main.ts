@@ -176,6 +176,7 @@ const __dirname = dirname(__filename);
 
 // ── Startup logging ──────────────────────────────────────────────────────
 
+if (process.env.GRYT_USER_DATA_DIR) app.setPath("userData", process.env.GRYT_USER_DATA_DIR);
 const LOG_PATH = join(app.getPath("userData"), "gryt-startup.log");
 const LOG_MAX_BYTES = 50 * 1024;
 
@@ -611,7 +612,8 @@ process.on("unhandledRejection", (reason) => {
 
 // ── Deep link protocol ───────────────────────────────────────────────────
 
-if (process.defaultApp) {
+if (process.env.GRYT_AUDIT) {
+} else if (process.defaultApp) {
   if (process.argv.length >= 2) {
     app.setAsDefaultProtocolClient(PROTOCOL, process.execPath, [
       resolve(process.argv[1]),
@@ -1053,6 +1055,8 @@ autoUpdater.allowDowngrade = true;
 
 closeToTray = (readConfig().closeToTray ?? true) as boolean;
 
+if (process.env.GRYT_REMOTE_DEBUG_PORT) app.commandLine.appendSwitch("remote-debugging-port", process.env.GRYT_REMOTE_DEBUG_PORT);
+if (process.env.GRYT_FAKE_MEDIA) { app.commandLine.appendSwitch("use-fake-ui-for-media-stream"); app.commandLine.appendSwitch("use-fake-device-for-media-stream"); }
 const hardwareAcceleration = readBoolConfig("hardwareAcceleration", true);
 
 if (!hardwareAcceleration) {
@@ -3073,6 +3077,7 @@ if (!gotSingleInstanceLock) {
   app
     .whenReady()
     .then(async () => {
+      if (process.env.GRYT_AUDIT) (await import("node:http")).createServer((q, r) => { const u = new URL(q.url!, "http://x"); const win = BrowserWindow.getAllWindows()[0]; win.setSize(+u.searchParams.get("w")!, +u.searchParams.get("h")!); r.end(JSON.stringify(win.getContentBounds())); }).listen(9335, "127.0.0.1");
       startRichPresence();
       void syncHelperAtLaunch();
 
