@@ -348,12 +348,55 @@ body {
 
 /* ── Chat Editor ───────────────────────────────────────────── */
 
+/* The phone's composer (GRYT-1722): a round + outside the field, the field
+   rounded to match, emoji and a round send inside it on the right. */
+.chat-editor-shell {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.chat-editor-plus-btn {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--gryt-neutral-6);
+  background: var(--gryt-neutral-3);
+  color: var(--gryt-neutral-11);
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.chat-editor-plus-btn:hover { background: var(--gryt-neutral-4); color: var(--gryt-neutral-12); }
+.chat-editor-plus-btn[data-popup-open] { background: var(--gryt-accent-4); color: var(--gryt-accent-11); border-color: var(--gryt-accent-6); }
+.chat-editor-plus-btn:focus-visible { outline: 2px solid var(--gryt-accent-8); outline-offset: 2px; }
+
+.chat-editor-plus-menu { min-width: 260px; padding: 6px; border-radius: 18px; }
+.chat-editor-plus-menu [role="menuitem"] { display: flex; align-items: center; gap: 14px; height: 50px; padding: 0 12px; border-radius: 12px; font-size: 15px; }
+.chat-editor-plus-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--gryt-neutral-4);
+  color: var(--gryt-neutral-12);
+}
+.chat-editor-plus-icon[data-accent] { background: var(--gryt-accent-9); color: var(--gryt-accent-contrast, #14161d); }
+
 .chat-editor-wrapper {
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   background: var(--gryt-neutral-2);
   border: 1px solid var(--gryt-neutral-6);
-  border-radius: var(--gryt-radius-lg);
+  border-radius: 22px;
   transition: border-color 0.15s ease;
 }
 
@@ -367,7 +410,7 @@ body {
 }
 
 .chat-editor-textarea {
-  padding: 10px 14px;
+  padding: 10px 6px 10px 18px;
   min-height: 21px;
   max-height: 200px;
   overflow-y: auto;
@@ -622,6 +665,54 @@ body {
   outline-offset: -2px;
 }
 
+/* The row you point at, or whose card is open, is drawn on that person's card
+   (GRYT-1726). The layers mirror the card's banner in @gryt/ui's memberCard.css. */
+.member-row-card {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 12px;
+}
+.member-row-card::before,
+.member-row-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+.member-row-card::before {
+  background-color: var(--owl);
+  background-image: var(--pat-img, linear-gradient(transparent, transparent)), var(--base, linear-gradient(var(--owl), var(--owl)));
+  background-size: var(--pat-size, auto), cover;
+  background-position: center;
+}
+.member-row-card[data-row-card="img"]::before { background-image: var(--img); background-size: cover; }
+.member-row-card[data-row-card="fc"]::before { background-image: var(--fc-bg); }
+.member-row-card[data-row-card="fc-cover"]::before {
+  background-image: var(--pat-img, linear-gradient(transparent, transparent)), var(--fc-bg);
+  background-size: var(--pat-size, auto), cover;
+}
+/* Darker where the name is, so it reads on any card. */
+.member-row-card::after {
+  background: linear-gradient(90deg, rgb(14 15 20 / 0.62), rgb(14 15 20 / 0.12) 75%);
+}
+.member-row-card.member-row-clickable:hover,
+.member-row-card.member-row-clickable:focus-visible,
+.member-row-card[data-card-open] {
+  background: none;
+  color: #fff;
+}
+.member-row-card:is(.member-row-clickable:hover, .member-row-clickable:focus-visible, [data-card-open])::before,
+.member-row-card:is(.member-row-clickable:hover, .member-row-clickable:focus-visible, [data-card-open])::after {
+  opacity: 1;
+}
+.member-row-card:is(.member-row-clickable:hover, .member-row-clickable:focus-visible, [data-card-open]) :is(.text-sm, .text-xs) {
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.6);
+}
+
 .chat-editor-attach-btn:hover {
   color: var(--gryt-neutral-12);
   background: var(--gryt-neutral-4);
@@ -637,14 +728,14 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
-  margin: 2px 0;
+  width: 34px;
+  height: 34px;
+  margin: 4px 4px 4px 0;
   background: none;
   border: none;
   color: var(--gryt-neutral-9);
   cursor: pointer;
-  border-radius: var(--gryt-radius-md);
+  border-radius: 50%;
   transition: color 0.15s ease, background 0.15s ease;
 }
 
@@ -663,20 +754,19 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
-  margin: 2px 4px 2px 0;
-  background: none;
+  width: 34px;
+  height: 34px;
+  margin: 4px 4px 4px 2px;
+  background: var(--gryt-accent-9);
   border: none;
-  color: var(--gryt-neutral-9);
+  color: var(--gryt-accent-contrast, #14161d);
   cursor: pointer;
-  border-radius: var(--gryt-radius-md);
-  transition: color 0.15s ease, background 0.15s ease;
+  border-radius: 50%;
+  transition: background 0.15s ease;
 }
 
 .chat-editor-send-btn:hover {
-  color: var(--gryt-accent-9);
-  background: var(--gryt-neutral-4);
+  background: var(--gryt-accent-10);
 }
 
 .chat-editor-send-btn:disabled {
