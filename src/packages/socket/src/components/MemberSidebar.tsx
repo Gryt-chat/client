@@ -6,8 +6,6 @@ import { getUploadsFileUrl, resolveAvatarSrc, useTheme } from "@/common";
 import { PiUsersBold } from "../../../../lib/icons";
 import type { RichActivity } from "../../../../lib/richActivity";
 import { nameTags } from "../../../lib/nameTags";
-import { useDirectory } from "../hooks/dmDirectory";
-import { useDirectoryUnread } from "../hooks/useDirectoryUnread";
 import { useServerPermissions } from "../hooks/usePermissions";
 import type { UserStatus } from "../types/clients";
 import { BotTag } from "./BotTag";
@@ -20,7 +18,6 @@ import { MemberIdentityCard } from "./MemberIdentityCard";
 import { statusConfig } from "./memberStatus";
 import { NameTag } from "./NameTag";
 import { PluginPanels } from "./PluginPanels";
-import { UnreadIndicator } from "./UnreadIndicator";
 import { UserContextMenu } from "./UserContextMenu";
 
 /** A role id. The server defines its own; these only pass one along. */
@@ -153,7 +150,6 @@ const MemberItem = ({
   onReport,
   cardOpen,
   onCardOpenChange,
-  dmUnreadFor,
   avatarOnly = false,
 }: {
   member: MemberInfo;
@@ -173,11 +169,8 @@ const MemberItem = ({
   /** Held by the list, not here. See the note on `openCardFor`. */
   cardOpen: boolean;
   onCardOpenChange: (open: boolean) => void;
-  /** Unread in the conversation with this person, or nothing if there is none. */
-  dmUnreadFor?: (serverUserId: string) => number;
 }) => {
   const isSelf = member.serverUserId === currentServerUserId;
-  const dmUnread = dmUnreadFor?.(member.serverUserId) ?? 0;
   const { label: inVoiceLabel, color: statusColor } = statusConfig[member.status];
   let statusLabel = inVoiceLabel;
   if (member.status === "in_voice" && member.sharing) statusLabel = member.sharing > 1 ? `Sharing ${member.sharing} windows` : "Sharing";
@@ -247,7 +240,6 @@ const MemberItem = ({
             statusColor={statusColor}
             activity={member.activity || undefined}
             activityIcon={member.richActivity?.appId && <GameIcon appId={member.richActivity.appId} name={member.richActivity.name} size={14} />}
-            trailing={<UnreadIndicator unread={dmUnread} />}
           />
         </Popover.Trigger>
         {/* Only while open: a closed popup otherwise stays in the page, unseen, waiting on an animation inside the card. */}
@@ -280,23 +272,6 @@ export const MemberSidebar = ({
 }: MemberSidebarProps) => {
   const { roles } = useServerPermissions(serverHost);
   const { resolvedAppearance } = useTheme();
-  const directory = useDirectory();
-  const { countFor } = useDirectoryUnread();
-
-  /* Their conversation on this server, if there is one. A person on another
-     server is a different conversation and does not belong on this row. */
-  const dmUnreadFor = useCallback(
-    (serverUserId: string) => {
-      const entry = directory.find(
-        (e) =>
-          e.host === serverHost &&
-          e.conversation.kind === "dm" &&
-          e.conversation.other.server_user_id === serverUserId,
-      );
-      return entry ? countFor(serverHost, entry.conversation.conversation_id) : 0;
-    },
-    [countFor, directory, serverHost],
-  );
 
   const groups = useMemo(() => groupMembersByRole(members, roles), [members, roles]);
 
@@ -392,7 +367,6 @@ export const MemberSidebar = ({
                     currentServerUserId={currentServerUserId}
                     currentUserRole={currentUserRole}
                     serverHost={serverHost}
-                    dmUnreadFor={dmUnreadFor}
                     adminActions={adminActions}
                     onOpenDm={onOpenDm}
                     onToggleBlock={onToggleBlock}

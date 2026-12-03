@@ -49,6 +49,8 @@ interface MessageContextMenuProps {
   onOpenChange?: (open: boolean) => void;
   onReaction?: (src: string) => void;
   serverHost?: string;
+  /** Where the menu is drawn. Inside a modal dialog it must be the dialog, or it lands behind it and can't be clicked. */
+  container?: HTMLElement | null;
 }
 
 
@@ -272,6 +274,7 @@ export function MessageContextMenu({
   onOpenChange,
   onReaction,
   serverHost,
+  container,
 }: MessageContextMenuProps) {
   const hasMessageActions = messageActions && (
     messageActions.onReply || messageActions.onEdit || messageActions.onReport || messageActions.onDelete || messageActions.onTogglePin
@@ -288,7 +291,7 @@ export function MessageContextMenu({
       }}>
         {children}
       </ContextMenu.Trigger>
-      <ContextMenu.Portal>
+      <ContextMenu.Portal container={container}>
         <ContextMenu.Positioner>
           <ContextMenu.Popup className="min-w-45">
         {onReaction && !fromBar && (
