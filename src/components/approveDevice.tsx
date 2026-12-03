@@ -2,8 +2,8 @@
  * states carried by @gryt/ui Button, TextField, Progress and Alert; nothing new drawn here. */
 import type { ApproverState } from "@gryt/core";
 import { parsePairingCode } from "@gryt/crypto";
-import { Alert, Button, Dialog, IconButton, Progress, TextField } from "@gryt/ui";
-import { useState } from "react";
+import { Alert, Button, Dialog, IconButton, Progress } from "@gryt/ui";
+import { Fragment, useId, useState } from "react";
 
 import { useAccount } from "@/common";
 
@@ -15,6 +15,55 @@ import { useApproveDevice } from "../lib/pairing/useApproveDevice";
 import { useSecondsLeft } from "../lib/pairing/useSecondsLeft";
 import { openUserSettings } from "../packages/socket/src/utils/openUserSettings";
 import { EmojiRow, LinkSteps, Waiting } from "./pairingParts";
+
+const CODE_LENGTH = 8;
+
+function boxBorder(wrong: boolean, next: boolean) {
+  if (wrong) return "border-gryt-danger";
+  return next ? "border-gryt-border peer-focus:border-gryt-accent" : "border-gryt-border";
+}
+
+// One real input under the boxes, so paste, autofill and screen readers see a single field.
+function CodeBoxes({ value, wrong, onChange }: { value: string; wrong: boolean; onChange: (v: string) => void }) {
+  const id = useId();
+  const chars = value.replace(/[^0-9a-z]/gi, "").toUpperCase().slice(0, CODE_LENGTH);
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={id} className="text-sm">Code</label>
+      <div className="relative flex items-center gap-1.5 self-start">
+        <input
+          id={id}
+          className="peer absolute inset-0 h-full w-full cursor-text opacity-0"
+          autoComplete="off"
+          autoCapitalize="characters"
+          spellCheck={false}
+          autoFocus
+          maxLength={CODE_LENGTH + 1}
+          aria-invalid={wrong}
+          aria-describedby={wrong ? `${id}-wrong` : undefined}
+          value={chars}
+          onChange={(e) => onChange(e.target.value)}
+        />
+        {Array.from({ length: CODE_LENGTH }, (_, i) => (
+          <Fragment key={i}>
+            {i === CODE_LENGTH / 2 && <span aria-hidden className="px-0.5 text-gryt-muted">&ndash;</span>}
+            <span
+              aria-hidden
+              className={`pointer-events-none grid h-12 w-10 place-items-center rounded-md border bg-gryt-surface font-mono text-xl text-gryt-text ${boxBorder(wrong, i === Math.min(chars.length, CODE_LENGTH - 1))}`}
+            >
+              {chars[i] ?? ""}
+            </span>
+          </Fragment>
+        ))}
+      </div>
+      {wrong && (
+        <span id={`${id}-wrong`} className="text-xs text-gryt-danger">
+          That&rsquo;s 8 letters and numbers, like 7KQM-X4TD.
+        </span>
+      )}
+    </div>
+  );
+}
 
 function CodeEntry() {
   const { claim, close } = useApproveDevice();
@@ -37,17 +86,11 @@ function CodeEntry() {
       <Dialog.Description className="m-0">
         On the new device, choose Link this device. Type the code it shows under the QR code.
       </Dialog.Description>
-      <TextField
-        label="Code"
-        placeholder="XXXX-XXXX"
-        autoComplete="off"
-        spellCheck={false}
-        autoFocus
+      <CodeBoxes
         value={code}
-        error={wrong}
-        helperText={wrong ? "That's 8 letters and numbers, like 7KQM-X4TD." : undefined}
-        onChange={(e) => {
-          setCode(e.target.value);
+        wrong={wrong}
+        onChange={(v) => {
+          setCode(v);
           setWrong(false);
         }}
       />
