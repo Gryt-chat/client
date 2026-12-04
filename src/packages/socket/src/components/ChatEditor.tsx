@@ -53,6 +53,7 @@ import { PiArrowUpBold, PiChartBarFill, PiCode, PiFileAudioFill, PiFileFill, PiF
 import { termsGate } from "../../../../lib/termsGate";
 const FaFilePdf = PiFileTextFill;
 
+import { useServerPermissions } from "../hooks/usePermissions";
 import { type EditorPill } from "../utils/chatEditorMentions";
 import { type EmojiEntry, getCustomEmojis, recordRecentEmoji } from "../utils/emojiData";
 import { MASS_MENTION } from "./composerButtons";
@@ -223,6 +224,7 @@ function $replaceQuery(start: (before: string) => number | null, nodes: LexicalN
 
 export const ChatEditor = forwardRef<ChatEditorHandle, ChatEditorProps>(
   ({ placeholder, unencrypted, disabled, allowFiles, maxFileSize, onSend, onCreatePoll, onArrowUpEmpty, onCancel, onTyping, onStopTyping, onChange, isEditing, memberList, channelList, serverHost, confirmMassMention }, ref) => {
+    const { can } = useServerPermissions(serverHost || "");
     const [pendingFiles, setPendingFiles] = useState<PendingFile[]>([]);
     const [dragFrom, setDragFrom] = useState<number | null>(null);
     const [dropAt, setDropAt] = useState<number | null>(null);
@@ -839,7 +841,7 @@ export const ChatEditor = forwardRef<ChatEditorHandle, ChatEditorProps>(
                   onSelect={handlePickerEmojiSelect}
                   onClose={() => setEmojiPickerOpen(false)}
                   serverHost={serverHost}
-                  withOtherServers
+                  withOtherServers={can("use_external_emojis")}
                 />
               )}
             </div>

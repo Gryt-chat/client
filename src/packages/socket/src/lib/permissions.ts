@@ -93,6 +93,7 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
       { id: "delete_own_messages", label: "Delete own messages", description: "Take back something they posted." },
       { id: "attach_files", label: "Attach files", description: "Upload images and files with a message." },
       { id: "add_reactions", label: "Add reactions", description: "React to somebody else's message." },
+      { id: "use_external_emojis", label: "Use emojis from other servers", description: "Pick emojis from other Gryt servers they're on. Only while the server allows them at all." },
       { id: "send_direct_messages", label: "Send direct messages", description: "Open a conversation with another member, and post in one. Reading one they are already in is not gated on this." },
       { id: "create_groups", label: "Create groups", description: "Start a group conversation, or add somebody to one. Talking in one they're already in only needs Send direct messages." },
       { id: "report_messages", label: "Report messages", description: "Put a message in front of the moderators." },
