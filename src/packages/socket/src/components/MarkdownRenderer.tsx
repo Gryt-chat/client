@@ -256,6 +256,47 @@ function CodeBlockPre({ children }: { children: React.ReactNode }) {
   );
 }
 
+/** Click (or Enter) copies it. A drag that selects part of it still just selects. */
+function InlineCode({ children }: { children: React.ReactNode }) {
+  const [copied, setCopied] = useState(false);
+  const ref = useRef<HTMLElement>(null);
+  const copy = () => {
+    if (window.getSelection()?.toString()) return;
+    void navigator.clipboard.writeText(ref.current?.textContent ?? "").then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    });
+  };
+  return (
+    <code
+      ref={ref}
+      role="button"
+      tabIndex={0}
+      title={copied ? "Copied" : "Click to copy"}
+      aria-label={copied ? "Copied" : undefined}
+      onClick={copy}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          copy();
+        }
+      }}
+      style={{
+        background: copied ? "var(--gryt-success-4)" : "var(--gryt-neutral-4)",
+        color: copied ? "var(--gryt-success-11)" : undefined,
+        padding: "1px 5px",
+        borderRadius: "var(--gryt-radius-sm)",
+        fontSize: "0.85em",
+        fontFamily: "var(--code-font-family)",
+        cursor: "pointer",
+        transition: "background 0.15s, color 0.15s",
+      }}
+    >
+      {children}
+    </code>
+  );
+}
+
 const components: Components = {
   // Real heading tags, so a screen reader can jump between the parts of a long
   // post. Size, weight and spacing are in style.css under `.markdown-message`.
@@ -302,7 +343,8 @@ const components: Components = {
     );
   },
   code: ({ className, children, ...props }) => {
-    const isBlock = className?.includes("language-") || className?.includes("hljs");
+    // A fence with no language has no class, but its text always ends in a newline.
+    const isBlock = className?.includes("language-") || className?.includes("hljs") || String(children).includes("\n");
     if (isBlock) {
       return (
         <code className={className} {...props} style={{ fontSize: "0.85em" }}>
@@ -310,19 +352,7 @@ const components: Components = {
         </code>
       );
     }
-    return (
-      <code
-        style={{
-          background: "var(--gryt-neutral-4)",
-          padding: "1px 5px",
-          borderRadius: "var(--gryt-radius-sm)",
-          fontSize: "0.85em",
-          fontFamily: "var(--code-font-family)",
-        }}
-      >
-        {children}
-      </code>
-    );
+    return <InlineCode>{children}</InlineCode>;
   },
   pre: ({ children }) => <CodeBlockPre>{children}</CodeBlockPre>,
   blockquote: ({ children }) => (
