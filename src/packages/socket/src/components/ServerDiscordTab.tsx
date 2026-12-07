@@ -195,7 +195,7 @@ export function ServerDiscordTab({ host, members = [] }: { host: string; members
 
   const intents = (
     <>
-      Under Bot, turn on <strong>Message Content Intent</strong> and <strong>Server Members Intent</strong>.
+      Under Bot, turn on <strong>Message Content Intent</strong>, <strong>Server Members Intent</strong> and <strong>Presence Intent</strong>.
     </>
   );
 
