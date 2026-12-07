@@ -1,8 +1,7 @@
 import { Divider } from "@gryt/ui";
 import { useState } from "react";
 
-import connectMp3 from "@/audio/src/assets/connect.mp3";
-import disconnectMp3 from "@/audio/src/assets/disconnect.mp3";
+import { CONNECT_SOUNDS, DISCONNECT_SOUNDS } from "@/lib/voiceSounds";
 import { useSettings } from "@/settings";
 
 import { NoticeDialog } from "../../../socket/src/components/NoticeDialog";
@@ -96,7 +95,8 @@ export function VoiceSettings() {
           defaultVolume={60}
           customSoundFile={customConnectSoundFile}
           onCustomSoundFileChange={setCustomConnectSoundFile}
-          defaultSoundSrc={connectMp3}
+          defaultSoundSrc={CONNECT_SOUNDS[0].src}
+          presets={CONNECT_SOUNDS}
           showAlert={showAlert}
         />
         <SoundSettings
@@ -109,7 +109,8 @@ export function VoiceSettings() {
           defaultVolume={60}
           customSoundFile={customDisconnectSoundFile}
           onCustomSoundFileChange={setCustomDisconnectSoundFile}
-          defaultSoundSrc={disconnectMp3}
+          defaultSoundSrc={DISCONNECT_SOUNDS[0].src}
+          presets={DISCONNECT_SOUNDS}
           showAlert={showAlert}
         />
       </div>

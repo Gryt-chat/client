@@ -12,6 +12,11 @@ Gryt. `connect.mp3`, `disconnect.mp3`, `peer-join.mp3`, `peer-leave.mp3` and
 `voice-failed.mp3` are Gryt's own, played on the Marimba from the SGM-V2.01
 SoundFont.
 
+The same five sounds in `voice/` are played on other instruments from the Live
+HQ Natural SoundFont GM (V2.5.1). We couldn't find a licence for that SoundFont.
+If you made it or own samples in it and want these taken out, write to us at
+hello@gryt.chat and we'll remove them.
+
 | File | Pixabay sound | By |
 |---|---|---|
 | `universfield-computer-mouse-click-02-383961.mp3` | [Computer Mouse Click 02](https://pixabay.com/sound-effects/computer-mouse-click-02-383961/) | Universfield |
