@@ -3,15 +3,10 @@ import { CAMERA_FPS_OPTIONS, QUALITY_CONSTRAINTS } from "@gryt/voice";
 import { type ReactNode, useEffect, useState } from "react";
 
 import {
-  CAMERA_PRESETS,
   CAMERA_QUALITY_ORDER,
   type CameraCapabilities,
   cameraCapabilities,
-  CUSTOM_KEY,
   nativeDetail,
-  nativeFps,
-  presetDetail,
-  presetKey,
 } from "../utils/streamQuality";
 
 /** A label on the left, its control on the right, as on the Camera board. */
@@ -77,8 +72,6 @@ function Row({ name, detail }: { name: string; detail: string | null }) {
   );
 }
 
-/** Native, the three presets, then Custom. Native is a `quality@fps` pair like the rest;
-    Custom is not, so it carries a sentinel and opens two selects of its own. */
 export function QualityFields({ quality, fps, onChange, track, deviceId }: {
   quality: string;
   fps: number;
@@ -86,70 +79,33 @@ export function QualityFields({ quality, fps, onChange, track, deviceId }: {
   track: MediaStreamTrack | null;
   deviceId: string;
 }) {
-  const [custom, setCustom] = useState(false);
   const caps = cameraCapabilities(track, deviceId);
-  const current = presetKey(quality, fps);
-  const nativeKey = presetKey("native", nativeFps(caps));
-
-  const rows = [
-    { value: nativeKey, label: <Row name="Native" detail={nativeDetail(caps, current === nativeKey)} /> },
-    // A camera that tops out at 30 makes Native and Sharp the same capture. Listing it once
-    // under the name that explains it beats listing it twice under two.
-    ...CAMERA_PRESETS
-      .map((p) => ({ value: presetKey(p.quality, p.fps), label: <Row name={p.hint} detail={presetDetail(p.quality, p.fps)} /> }))
-      .filter((r) => r.value !== nativeKey),
-    { value: CUSTOM_KEY, label: <Row name="Custom" detail={null} /> },
-  ];
-
-  // A pair set in Settings that none of the rows covers is what Custom is for, so land on it
-  // rather than listing the pair as a row of its own.
-  const isCustom = custom || !rows.some((r) => r.value === current);
-
   return (
     <>
-      <FieldRow label="Quality">
+      <FieldRow label="Resolution">
         <Select
           {...SELECT}
-          aria-label="Quality"
-          value={isCustom ? CUSTOM_KEY : current}
-          onValueChange={(v) => {
-            const picked = String(v);
-            setCustom(picked === CUSTOM_KEY);
-            if (picked === CUSTOM_KEY) return;
-            const [q, f] = picked.split("@");
-            onChange(q, Number(f));
-          }}
-          options={rows}
+          aria-label="Resolution"
+          value={quality}
+          onValueChange={(v) => onChange(String(v), fps)}
+          options={resolutionOptions(caps, quality === "native")}
         />
       </FieldRow>
-      {isCustom && (
-        <>
-          <FieldRow label="Resolution">
-            <Select
-              {...SELECT}
-              aria-label="Resolution"
-              value={quality}
-              onValueChange={(v) => onChange(String(v), fps)}
-              options={resolutionOptions(caps)}
-            />
-          </FieldRow>
-          <FieldRow label="Frame rate">
-            <Select
-              {...SELECT}
-              aria-label="Frame rate"
-              value={String(fps)}
-              onValueChange={(v) => onChange(quality, Number(v))}
-              options={frameRateOptions(caps, fps)}
-            />
-          </FieldRow>
-        </>
-      )}
+      <FieldRow label="Frame rate">
+        <Select
+          {...SELECT}
+          aria-label="Frame rate"
+          value={String(fps)}
+          onValueChange={(v) => onChange(quality, Number(v))}
+          options={frameRateOptions(caps, fps)}
+        />
+      </FieldRow>
     </>
   );
 }
 
 /** Sizes the camera can reach, biggest first. Native keeps whatever it hands back. */
-function resolutionOptions(caps: CameraCapabilities) {
+function resolutionOptions(caps: CameraCapabilities, nativeOn: boolean) {
   const maxHeight = caps.ceiling?.height ?? caps.live?.height;
   return CAMERA_QUALITY_ORDER
     .filter((q) => {
@@ -161,7 +117,9 @@ function resolutionOptions(caps: CameraCapabilities) {
       const c = QUALITY_CONSTRAINTS[q];
       return {
         value: q,
-        label: <Row name={q === "native" ? "Native" : q} detail={c?.width ? `${c.width}\u00d7${c.height}` : null} />,
+        label: q === "native"
+          ? <Row name="Native" detail={nativeDetail(caps, nativeOn)} />
+          : <Row name={q} detail={c?.width ? `${c.width}\u00d7${c.height}` : null} />,
       };
     });
 }

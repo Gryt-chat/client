@@ -1,36 +1,25 @@
 import { CAMERA_FPS_OPTIONS, type CaptureQuality, estimateBitrate, QUALITY_CONSTRAINTS, type ScreenShareQuality, type VideoSendSettings } from "@gryt/voice";
 
-/**
- * The in-call quality choices. Each one is a ceiling, not a fixed size: GRYT-1321's
- * allocator may send less than this to fit what viewers show, but never more.
- */
-export interface QualityPreset {
-  quality: CaptureQuality;
-  fps: number;
-  hint: string;
-  name?: string;
+// Each size is a ceiling: GRYT-1321's allocator may send less to fit what viewers show, never more.
+const SHARE_SIZES: CaptureQuality[] = ["native", "4k", "1440p", "1080p", "720p", "480p", "360p"];
+// Above 60 needs native capture, so those rates stay in Settings.
+const SHARE_RATES = [15, 30, 60];
+
+export function shareSizeName(quality: string): string {
+  if (quality === "native") return "Native";
+  return quality === "4k" ? "4K" : quality;
 }
 
-export const SCREEN_PRESETS: QualityPreset[] = [
-  { quality: "native", fps: 30, hint: "Sharpest text", name: "Sharp text" },
-  { quality: "1080p", fps: 60, hint: "Smoothest motion", name: "Smooth" },
-  { quality: "720p", fps: 30, hint: "Uses less data", name: "Less data" },
-];
-
-/** A screen preset as the picker and the share menu name it: "Smooth · 60". */
-export function screenPresetName(quality: string, fps: number): string {
-  const preset = SCREEN_PRESETS.find((p) => p.quality === quality && p.fps === fps);
-  return `${preset?.name ?? "Your default"} · ${fps}`;
+/** A size set in Settings that the list doesn't have stays listed. */
+export function shareSizeOptions(current: string): { value: string; label: string }[] {
+  const sizes: string[] = SHARE_SIZES.includes(current as CaptureQuality) ? SHARE_SIZES : [...SHARE_SIZES, current];
+  return sizes.map((q) => ({ value: q, label: shareSizeName(q) }));
 }
 
-export const CAMERA_PRESETS: QualityPreset[] = [
-  { quality: "native", fps: 30, hint: "Sharp" },
-  { quality: "720p", fps: 30, hint: "Normal" },
-  { quality: "360p", fps: 15, hint: "Saves data" },
-];
-
-/** The value the Custom row carries. Not a `quality@fps` pair, because Custom is not one. */
-export const CUSTOM_KEY = "custom";
+export function shareRateOptions(current: number): { value: string; label: string }[] {
+  const rates = SHARE_RATES.includes(current) ? SHARE_RATES : [...SHARE_RATES, current].sort((a, b) => a - b);
+  return rates.map((f) => ({ value: String(f), label: `${f} fps` }));
+}
 
 /** Every size the capture can be pinned to, widest first, as the Custom row lists them. */
 export const CAMERA_QUALITY_ORDER: CaptureQuality[] = [
@@ -94,11 +83,6 @@ export function nativeDetail(caps: CameraCapabilities, isLive: boolean): string 
   if (isLive && caps.live) return `${caps.live.width}\u00d7${caps.live.height}, ${Math.round(caps.live.fps)} fps`;
   const size = caps.ceiling ?? caps.live;
   return size ? `${size.width}\u00d7${size.height}, ${nativeFps(caps)} fps` : null;
-}
-
-/** What a camera preset is, under its name: "full, 30 fps". */
-export function presetDetail(quality: string, fps: number): string {
-  return `${quality === "native" ? "full" : quality}, ${fps} fps`;
 }
 
 export function presetKey(quality: string, fps: number): string {
