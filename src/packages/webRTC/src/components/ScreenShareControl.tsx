@@ -8,7 +8,7 @@ import { useSettings } from "@/settings";
 import { isElectron } from "../../../../lib/electron";
 import { PiMonitorArrowUpFill, PiPlus, PiSpeakerHighFill, PiSpeakerSlashFill, PiX } from "../../../../lib/icons";
 import { firstShareKey, setFirstShareKey, setShareMeta, setSoundOff, shareMeta, useShareWindowsVersion, windowKey } from "../adapters/shareWindows";
-import { presetKey, SCREEN_PRESETS, screenPresetName } from "../utils/streamQuality";
+import { shareRateOptions, shareSizeName, shareSizeOptions } from "../utils/streamQuality";
 import { useCallButtonPress } from "./callButtonPress";
 import { ScreenSharePickerModal,type SharePick } from "./ScreenSharePickerModal";
 
@@ -49,14 +49,43 @@ function soundTitle(row: ShareRow): string | undefined {
   return undefined;
 }
 
-/** One shared window in the menu: its number, name, quality, sound and ✕. */
+function ChoiceSubmenu({ label, shown, value, options, onPick }: {
+  label: string;
+  shown: string;
+  value: string;
+  options: { value: string; label: string }[];
+  onPick: (value: string) => void;
+}) {
+  return (
+    <Menu.SubmenuRoot>
+      <Menu.SubmenuTrigger
+        aria-label={label}
+        className="flex-none gap-1 rounded-lg border border-solid px-2 py-0.5 text-xs"
+        style={{ borderColor: "var(--gryt-neutral-6)", background: "var(--gryt-neutral-3)" }}
+      >
+        {shown}
+      </Menu.SubmenuTrigger>
+      <Menu.Portal>
+        <Menu.Positioner>
+          <Menu.Popup>
+            <Menu.RadioGroup value={value} onValueChange={(v) => onPick(String(v))}>
+              {options.map((o) => (
+                <Menu.RadioItem key={o.value} value={o.value}>
+                  <span>{o.label}</span>
+                </Menu.RadioItem>
+              ))}
+            </Menu.RadioGroup>
+          </Menu.Popup>
+        </Menu.Positioner>
+      </Menu.Portal>
+    </Menu.SubmenuRoot>
+  );
+}
+
+/** One shared window in the menu: its number, name, resolution, frame rate, sound and ✕. */
 function ShareRowItem({ row, num }: { row: ShareRow; num: number }) {
   const [, rerender] = useReducer((x: number) => x + 1, 0);
   const sound = !!row.audio?.enabled;
-  const current = presetKey(row.quality, row.fps);
-  const presets = SCREEN_PRESETS.some((p) => presetKey(p.quality, p.fps) === current)
-    ? SCREEN_PRESETS
-    : [{ quality: row.quality, fps: row.fps, hint: "" }, ...SCREEN_PRESETS];
   return (
     <div className="flex items-center gap-2 rounded-[10px] px-2.5 py-1.5 text-sm">
       <span
@@ -66,35 +95,22 @@ function ShareRowItem({ row, num }: { row: ShareRow; num: number }) {
       </span>
       <span className="min-w-0 flex-1 truncate font-bold">{row.name}</span>
       {row.setQuality && (
-        <Menu.SubmenuRoot>
-          <Menu.SubmenuTrigger
-            aria-label={`Quality for ${row.name}`}
-            className="flex-none gap-1 rounded-lg border border-solid px-2 py-0.5 text-xs"
-            style={{ borderColor: "var(--gryt-neutral-6)", background: "var(--gryt-neutral-3)" }}
-          >
-            {screenPresetName(row.quality, row.fps).split(" · ")[0]}
-          </Menu.SubmenuTrigger>
-          <Menu.Portal>
-            <Menu.Positioner>
-              <Menu.Popup>
-                <Menu.RadioGroup
-                  value={current}
-                  onValueChange={(v) => {
-                    const [q, f] = String(v).split("@");
-                    row.setQuality?.(q, Number(f));
-                  }}
-                >
-                  {presets.map((p) => (
-                    <Menu.RadioItem key={presetKey(p.quality, p.fps)} value={presetKey(p.quality, p.fps)}>
-                      <span>{screenPresetName(p.quality, p.fps)}</span>
-                      <span className="text-xs text-gryt-muted">{p.hint}</span>
-                    </Menu.RadioItem>
-                  ))}
-                </Menu.RadioGroup>
-              </Menu.Popup>
-            </Menu.Positioner>
-          </Menu.Portal>
-        </Menu.SubmenuRoot>
+        <>
+          <ChoiceSubmenu
+            label={`Resolution for ${row.name}`}
+            shown={shareSizeName(row.quality)}
+            value={row.quality}
+            options={shareSizeOptions(row.quality)}
+            onPick={(q) => row.setQuality?.(q, row.fps)}
+          />
+          <ChoiceSubmenu
+            label={`Frame rate for ${row.name}`}
+            shown={`${row.fps} fps`}
+            value={String(row.fps)}
+            options={shareRateOptions(row.fps)}
+            onPick={(f) => row.setQuality?.(row.quality, Number(f))}
+          />
+        </>
       )}
       {sound
         ? <PiSpeakerHighFill size={14} className="flex-none" color="var(--gryt-accent-11)" aria-hidden />

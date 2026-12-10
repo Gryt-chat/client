@@ -5,7 +5,7 @@ import { type DesktopSource, isElectron } from "../../../../lib/electron";
 import { PiMonitorFill, PiSpeakerHighFill, PiSpeakerSlashFill, PiSquaresFourFill } from "../../../../lib/icons";
 import { currentPlatform, shareSoundHint } from "../../../../lib/screenShareAudio";
 import { rememberedPreset, rememberPreset } from "../utils/shareQualityByApp";
-import { presetKey, SCREEN_PRESETS, screenPresetName } from "../utils/streamQuality";
+import { presetKey, shareRateOptions, shareSizeOptions } from "../utils/streamQuality";
 
 export interface SharePick {
   sourceId: string;
@@ -63,15 +63,13 @@ export function ScreenSharePickerModal({ open, onOpenChange, quality, fps, mode 
   if (!inElectron) return null;
 
   const shown = sources.filter((s) => s.sourceType === (tab === "screens" ? "screen" : "window") && !shared.includes(s.id));
-  const presets = SCREEN_PRESETS.map((p) => ({ value: presetKey(p.quality, p.fps), label: screenPresetName(p.quality, p.fps) }));
   const savedKey = presetKey(quality, fps);
-  if (!presets.some((p) => p.value === savedKey)) presets.push({ value: savedKey, label: screenPresetName(quality, fps) });
 
   const toggle = ({ id: sourceId, name, appIcon, own }: DesktopSource) => setPicks((p) => {
     if (p.some((x) => x.sourceId === sourceId)) return p.filter((x) => x.sourceId !== sourceId);
     const remembered = rememberedPreset(appIcon, name);
-    const [q, f] = (remembered && presets.some((x) => x.value === remembered) ? remembered : savedKey).split("@");
-    return [...p, { sourceId, name, quality: q, fps: Number(f), withAudio: !own, own }];
+    const [q, f] = (remembered ?? savedKey).split("@");
+    return [...p, { sourceId, name, quality: q, fps: Number(f) || fps, withAudio: !own, own }];
   });
   const update = (sourceId: string, change: Partial<SharePick>) =>
     setPicks((p) => p.map((x) => (x.sourceId === sourceId ? { ...x, ...change } : x)));
@@ -157,7 +155,7 @@ export function ScreenSharePickerModal({ open, onOpenChange, quality, fps, mode 
                     {pick && (
                       <div
                         role="group"
-                        aria-label={`Quality and sound for ${src.name}`}
+                        aria-label={`Resolution, frame rate and sound for ${src.name}`}
                         className="absolute inset-x-1.5 bottom-1.5 flex items-center gap-2 rounded-[10px] p-1"
                         style={{ background: "rgba(17,19,24,.88)", color: "#e0e0e6" }}
                         onClick={(e) => e.stopPropagation()}
@@ -166,12 +164,18 @@ export function ScreenSharePickerModal({ open, onOpenChange, quality, fps, mode 
                         <Select
                           size="small"
                           className="min-w-0 flex-1"
-                          value={presetKey(pick.quality, pick.fps)}
-                          onValueChange={(v) => {
-                            const [q, f] = String(v).split("@");
-                            update(src.id, { quality: q, fps: Number(f) });
-                          }}
-                          options={presets}
+                          aria-label={`Resolution for ${src.name}`}
+                          value={pick.quality}
+                          onValueChange={(v) => update(src.id, { quality: String(v) })}
+                          options={shareSizeOptions(pick.quality)}
+                        />
+                        <Select
+                          size="small"
+                          className="min-w-0 flex-1"
+                          aria-label={`Frame rate for ${src.name}`}
+                          value={String(pick.fps)}
+                          onValueChange={(v) => update(src.id, { fps: Number(v) })}
+                          options={shareRateOptions(pick.fps)}
                         />
                         {src.own ? (
                           <span
