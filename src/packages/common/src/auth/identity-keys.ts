@@ -436,14 +436,21 @@ export async function dmKeyBindingFromSeed(seed: Uint8Array, host: string): Prom
    */
   const identity = await deriveLocalKeyPair(seed, scope);
   const identityPublicJwk = await crypto.subtle.exportKey("jwk", identity.publicKey);
-  const { publicKey } = deriveDmKeyPair(seed, scope);
+  const { publicKey, privateKey } = deriveDmKeyPair(seed, scope);
+  // The DM key proves it's this member's (GRYT-2692). Without a token, a legacy binding.
+  const serverUserId = getOwnServerUserId(host);
 
-  return signDmKeyBinding({
-    dmPublicKey: publicKey,
-    scope,
-    identityPrivateKey: identity.privateKey,
-    identityPublicJwk,
-  });
+  try {
+    return await signDmKeyBinding({
+      dmPublicKey: publicKey,
+      scope,
+      identityPrivateKey: identity.privateKey,
+      identityPublicJwk,
+      ...(serverUserId ? { serverUserId, dmPrivateKey: privateKey } : {}),
+    });
+  } finally {
+    privateKey.fill(0);
+  }
 }
 
 async function readSeedFor(host: string): Promise<{ seed: Uint8Array; scope: IdentityScope }> {
