@@ -4,6 +4,7 @@
  */
 
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
 const { claimOutcomeToast, expectClaimOutcome, guestIsGone, takeClaimOutcome, CLAIM_OUTCOME_WAIT_MS } = await import(
   "../src/packages/lib/identityClaimOutcome.ts"
@@ -88,6 +89,13 @@ const message = (id: string, sender: string, reactions: { src: string; amount: n
   assert.notEqual(merged, mixed);
   assert.equal(merged[0], untouched);
   assert.equal(merged[1].sender_server_id, account);
+}
+
+
+// The server writes `identityClaim`, so a "merged" reply must not reset the member id this device signs for (GRYT-2689).
+for (const file of ["src/packages/socket/src/hooks/registerServerSocketEvents.ts", "src/packages/lib/identityClaimOutcome.ts"]) {
+  const source = readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
+  assert.doesNotMatch(source, /ownMemberIds|OWN_MEMBER_IDS_KEY|forgetOwnMemberId/, `${file} touches the member id this device signs for`);
 }
 
 console.log("identity claim: outcome toasts and merged senders behave");

@@ -1,4 +1,4 @@
-import { forgetOwnMemberId, OWN_MEMBER_IDS_KEY, ownMemberIdFor, type OwnMemberIdStore } from "@gryt/core";
+import { OWN_MEMBER_IDS_KEY, ownMemberIdFor, type OwnMemberIdStore } from "@gryt/core";
 import { base64Url as sharedBase64Url, base64UrlDecode as sharedBase64UrlDecode, sealDeviceName } from "@gryt/crypto";
 /**
  * Client-side ECDSA P-256 keypair management for challenge-response
@@ -436,11 +436,6 @@ const ownMemberIds: OwnMemberIdStore = {
 async function memberIdToSign(host: string, scope: IdentityScope, identityPublicJwk: JsonWebKey): Promise<string | undefined> {
   const fromToken = getOwnServerUserId(host);
   return fromToken ? ownMemberIdFor(ownMemberIds, scope, await jwkThumbprint(identityPublicJwk), fromToken) : undefined;
-}
-
-/** After a guest merges into an account on `host`, the id this device signs for there moves with it. */
-export function forgetOwnMemberIdOn(host: string): Promise<void> {
-  return forgetOwnMemberId(ownMemberIds, identityScopeFor(host));
 }
 
 /** The binding `seed` would publish for one server, before it's this device's seed. */
