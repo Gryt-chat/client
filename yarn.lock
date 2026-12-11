@@ -551,10 +551,10 @@
   resolved "https://registry.yarnpkg.com/@floating-ui/utils/-/utils-0.2.12.tgz#afefe785949f16ac4cdd1e695935a321572dd56a"
   integrity sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww==
 
-"@gryt/core@0.36.0":
-  version "0.36.0"
-  resolved "https://registry.yarnpkg.com/@gryt/core/-/core-0.36.0.tgz#ca91481983eb13db20a5a3edb853cdcbeed04624"
-  integrity sha512-0JOsoWmU6ebn0XJ7q53pzfugUEuX0ph07W4/I3JnjRJg8IZpt5US58tCO18nK9Kplas4SuPdtrexxb+VFughfg==
+"@gryt/core@0.36.1":
+  version "0.36.1"
+  resolved "https://registry.yarnpkg.com/@gryt/core/-/core-0.36.1.tgz#eac7d2ce75277e0a7f776be0ca558255ffd86ad1"
+  integrity sha512-QaJ2mBlWm2cVriVlLsutt22c/UkwbdnPcd9G27mVbAjROg2g3i/XC2g4kkQ6sN626tSByu8UR2vHTRAY1OEwjg==
   dependencies:
     "@gryt/crypto" "0.18.0"
     "@noble/hashes" "^2.3.0"
