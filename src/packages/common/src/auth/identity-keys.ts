@@ -1,4 +1,4 @@
-import { OWN_MEMBER_IDS_KEY, ownMemberIdFor, type OwnMemberIdStore } from "@gryt/core";
+import { noteAccountSignIn, noteGuestClaim, OWN_MEMBER_IDS_KEY, type OwnMemberId, ownMemberIdFor, type OwnMemberIdStore } from "@gryt/core";
 import { base64Url as sharedBase64Url, base64UrlDecode as sharedBase64UrlDecode, sealDeviceName } from "@gryt/crypto";
 /**
  * Client-side ECDSA P-256 keypair management for challenge-response
@@ -433,9 +433,19 @@ const ownMemberIds: OwnMemberIdStore = {
 };
 
 /** The id a binding's `sub` names. Throws `OwnMemberIdChanged` when the token names somebody new for this key. */
-async function memberIdToSign(host: string, scope: IdentityScope, identityPublicJwk: JsonWebKey): Promise<string | undefined> {
+async function memberIdToSign(host: string, scope: IdentityScope, identityPublicJwk: JsonWebKey): Promise<OwnMemberId | undefined> {
   const fromToken = getOwnServerUserId(host);
   return fromToken ? ownMemberIdFor(ownMemberIds, scope, await jwkThumbprint(identityPublicJwk), fromToken) : undefined;
+}
+
+/** Signing in to an account: each server's id may change once on its next connect (GRYT-2689). */
+export function expectAccountMemberIds(): Promise<void> {
+  return noteAccountSignIn(ownMemberIds);
+}
+
+/** This device is sending a guest claim to `host`: the id there may move once, signed as a move. */
+export function expectClaimedMemberId(host: string): Promise<void> {
+  return noteGuestClaim(ownMemberIds, identityScopeFor(host));
 }
 
 /** The binding `seed` would publish for one server, before it's this device's seed. */
@@ -449,7 +459,7 @@ export async function dmKeyBindingFromSeed(seed: Uint8Array, host: string): Prom
   const identity = await deriveLocalKeyPair(seed, scope);
   const identityPublicJwk = await crypto.subtle.exportKey("jwk", identity.publicKey);
   // The DM key proves it's this member's (GRYT-2692). Without a token, a legacy binding.
-  const serverUserId = await memberIdToSign(host, scope, identityPublicJwk);
+  const member = await memberIdToSign(host, scope, identityPublicJwk);
   const { publicKey, privateKey } = deriveDmKeyPair(seed, scope);
 
   try {
@@ -458,7 +468,7 @@ export async function dmKeyBindingFromSeed(seed: Uint8Array, host: string): Prom
       scope,
       identityPrivateKey: identity.privateKey,
       identityPublicJwk,
-      ...(serverUserId ? { serverUserId, dmPrivateKey: privateKey } : {}),
+      ...(member ? { serverUserId: member.id, previousServerUserId: member.prev, dmPrivateKey: privateKey } : {}),
     });
   } finally {
     privateKey.fill(0);
@@ -490,7 +500,7 @@ export async function personKeyBindingFor(host: string): Promise<string> {
   const { seed, scope } = await readSeedFor(host);
   const identity = await deriveLocalKeyPair(seed, scope);
   const identityPublicJwk = await crypto.subtle.exportKey("jwk", identity.publicKey);
-  const serverUserId = await memberIdToSign(host, scope, identityPublicJwk);
+  const member = await memberIdToSign(host, scope, identityPublicJwk);
   const person = derivePersonKeyPair(seed, scope);
 
   try {
@@ -500,7 +510,7 @@ export async function personKeyBindingFor(host: string): Promise<string> {
       identityPrivateKey: identity.privateKey,
       identityPublicJwk,
       // The person key proves it's this member's (GRYT-2689). Without a token, a legacy binding.
-      ...(serverUserId ? { serverUserId, personPrivateKey: person.privateKey } : {}),
+      ...(member ? { serverUserId: member.id, previousServerUserId: member.prev, personPrivateKey: person.privateKey } : {}),
     });
   } finally {
     person.privateKey.fill(0);

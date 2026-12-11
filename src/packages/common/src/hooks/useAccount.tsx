@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import type { Account, LinkedSessionTokens } from "@/common";
-import { clearClaimDecisions, signOut } from "@/common";
+import { clearClaimDecisions, expectAccountMemberIds, signOut } from "@/common";
 import { clearUserCache } from "@/settings/src/hooks/userStorage";
 
 import { getElectronAPI, isElectron } from "../../../../lib/electron";
@@ -168,6 +168,8 @@ function useAccountHook(): Account {
 
   async function signIn(anotherAccount: boolean) {
     setLoginInProgress(true);
+    // Before the redirect: as an account each server may give this device a new member id, once.
+    await expectAccountMemberIds();
     try {
       await startLogin(window.location.href, anotherAccount);
       if (isElectron()) {
@@ -183,6 +185,7 @@ function useAccountHook(): Account {
 
   async function register() {
     setLoginInProgress(true);
+    await expectAccountMemberIds();
     try {
       await startRegister(window.location.href);
       if (isElectron()) {
@@ -232,6 +235,7 @@ function useAccountHook(): Account {
 
   async function adoptLinkedSession(tokens: LinkedSessionTokens) {
     retryDone.current = true;
+    await expectAccountMemberIds();
     await adoptTokens(tokens);
     setIsSignedIn(true);
   }

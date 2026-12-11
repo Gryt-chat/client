@@ -98,4 +98,13 @@ for (const file of ["src/packages/socket/src/hooks/registerServerSocketEvents.ts
   assert.doesNotMatch(source, /ownMemberIds|OWN_MEMBER_IDS_KEY|forgetOwnMemberId/, `${file} touches the member id this device signs for`);
 }
 
+// Only this device's own sign-in or claim lets its signed id move (GRYT-2689), never the server's reply.
+const read = (file: string) => readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
+assert.match(read("src/packages/common/src/auth/answer-challenge.ts"), /if \(link\) await expectClaimedMemberId\(host\);/, "a claim this device sent doesn't open the id move");
+assert.equal(read("src/packages/common/src/hooks/useAccount.tsx").match(/await expectAccountMemberIds\(\);/g)?.length, 3, "a sign-in path doesn't open the id move");
+// An id this device won't sign for stops the person key publish, never the MLS session.
+const serverMls = read("src/packages/socket/src/mls/serverMls.ts");
+assert.doesNotMatch(serverMls, /personKeyBindingFor\(/, "serverMls signs a person key where a refusal stops the session");
+assert.match(read("src/packages/socket/src/utils/dmKeys.ts"), /if \(!\(e instanceof OwnMemberIdChanged\)\) throw e;[\s\S]*?return null;/);
+
 console.log("identity claim: outcome toasts and merged senders behave");

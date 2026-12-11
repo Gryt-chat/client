@@ -9,7 +9,7 @@ import { rememberGuestScope } from "./guest-history";
 import { getCertificateSub, getValidCertificate } from "./identity-certificate";
 import { mayClaim } from "./identity-claims";
 import type { IdentitySource } from "./identity-keys";
-import { hasLocalIdentity, identityScopeFor, signAssertion } from "./identity-keys";
+import { expectClaimedMemberId, hasLocalIdentity, identityScopeFor, signAssertion } from "./identity-keys";
 import { rememberIdentitySource } from "./identity-source";
 import { getValidIdentityToken } from "./keycloak";
 import { getLocalIdentity, signIdentityLink } from "./local-identity";
@@ -83,6 +83,8 @@ export async function answerChallenge(
         // A failure here costs the carry-over, not the join. Better to arrive
         // as a new member than not at all.
         .catch(() => undefined);
+      // This device asked to carry the guest over, so the id here may move once, signed as a move.
+      if (link) await expectClaimedMemberId(host);
     }
 
     return { certificate, assertion, tier: "account", link };
