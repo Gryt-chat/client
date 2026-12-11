@@ -12,7 +12,7 @@ function whyNotEncrypted(s: { changedWho: string | null; unusable: boolean; conf
   }
   const readable = `Whoever runs ${s.serverName} can read what you send here.`;
   if (s.ownKey) return `${readable} This device has no DM key yet.`;
-  if (s.conflict) return `${readable} Another member here claims ${s.who}’s key too. Compare codes with ${s.who}: if they match, the key is theirs and the other member’s copy is dropped.`;
+  if (s.conflict) return `${readable} Another member here claims ${s.who}’s key too, so it isn’t used until you compare codes.`;
   if (s.unusable) return `${readable} ${s.who}’s key didn’t check out, which usually means their app is too old for this.`;
   return s.who ? `${readable} ${s.who}’s app hasn’t set up a key for this server yet.` : readable;
 }
@@ -48,8 +48,6 @@ export function NotEncryptedPopover({
   const who = first ? memberNames[first.memberId] ?? "Somebody here" : null;
   const changed = blocked.find((b) => b.reason === "changed");
   const changedWho = changed ? memberNames[changed.memberId] ?? "Somebody here" : null;
-  const conflicted = blocked.find((b) => b.reason === "conflict");
-  const compareWho = changedWho ?? (conflicted ? memberNames[conflicted.memberId] ?? "Somebody here" : null);
 
   const ownKey = first?.reason === "own-key";
   const why = whyNotEncrypted({ changedWho, unusable: first?.reason === "unusable", conflict: first?.reason === "conflict", ownKey, who, serverName });
@@ -74,10 +72,10 @@ export function NotEncryptedPopover({
             {blocked.length > 0 && !ownKey && (
               <>
                 <span className="mt-1 text-xs font-bold">What can I do?</span>
-                {compareWho ? (
+                {changedWho ? (
                   <>
                     <p className="m-0 text-[13px]" style={{ lineHeight: 1.5, color: "var(--gryt-neutral-11)" }}>
-                      Compare codes with {compareWho} on a call or in person. If they match, the key is theirs.
+                      Compare codes with {changedWho} on a call or in person. If they match, the key is theirs.
                     </p>
                     <div className="flex gap-2">
                       <Button size="small" onClick={() => { setOpen(false); onCompare(); }}>Compare codes</Button>
