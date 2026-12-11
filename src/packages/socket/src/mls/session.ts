@@ -262,7 +262,7 @@ export function createMlsSession(options: MlsSessionOptions): MlsSession {
       setProblems(conversationId, { undecryptable: (problems.get(conversationId)?.undecryptable ?? 0) + 1 });
       return;
     }
-    await applyMlsContent(messages, { scope: storeScope, conversationId, senderId, senderDeviceId, content: opened, at });
+    await applyMlsContent(messages, { scope: storeScope, conversationId, senderId, senderDeviceId, self, content: opened, at });
     if (opened.type === "history") setProblems(conversationId, { undecryptable: 0, copyArrived: true });
   };
 
