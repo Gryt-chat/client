@@ -6,12 +6,13 @@ import type { SealDecision } from "@/common";
 import { PiShieldSlashFill } from "../../../../lib/icons";
 import { setMarksHidden, useMarksHidden } from "../lib/unencryptedMarks";
 
-function whyNotEncrypted(s: { changedWho: string | null; unusable: boolean; ownKey: boolean; who: string | null; serverName: string }): string {
+function whyNotEncrypted(s: { changedWho: string | null; unusable: boolean; conflict: boolean; ownKey: boolean; who: string | null; serverName: string }): string {
   if (s.changedWho) {
     return `${s.changedWho}’s app is using a different key than last time. That’s normal after a reinstall or a new phone. It’s also what somebody pretending to be them would look like, so nothing is encrypted to it until you say so.`;
   }
   const readable = `Whoever runs ${s.serverName} can read what you send here.`;
   if (s.ownKey) return `${readable} This device has no DM key yet.`;
+  if (s.conflict) return `${readable} Another member here claims ${s.who}’s key too, so it isn’t used until you compare codes.`;
   if (s.unusable) return `${readable} ${s.who}’s key didn’t check out, which usually means their app is too old for this.`;
   return s.who ? `${readable} ${s.who}’s app hasn’t set up a key for this server yet.` : readable;
 }
@@ -49,7 +50,7 @@ export function NotEncryptedPopover({
   const changedWho = changed ? memberNames[changed.memberId] ?? "Somebody here" : null;
 
   const ownKey = first?.reason === "own-key";
-  const why = whyNotEncrypted({ changedWho, unusable: first?.reason === "unusable", ownKey, who, serverName });
+  const why = whyNotEncrypted({ changedWho, unusable: first?.reason === "unusable", conflict: first?.reason === "conflict", ownKey, who, serverName });
 
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
