@@ -14,7 +14,7 @@ import {
 } from "@gryt/crypto";
 
 import { getElectronAPI } from "../../../../lib/electron";
-import { clearAllServerTokens } from "../utils/tokenStorage";
+import { clearAllServerTokens, getOwnServerUserId } from "../utils/tokenStorage";
 import {
   hasGuestScope,
   listGuestScopes,
@@ -472,14 +472,20 @@ export async function personKeyBindingFor(host: string): Promise<string> {
   const identity = await deriveLocalKeyPair(seed, scope);
   const identityPublicJwk = await crypto.subtle.exportKey("jwk", identity.publicKey);
   const person = derivePersonKeyPair(seed, scope);
-  person.privateKey.fill(0);
+  const serverUserId = getOwnServerUserId(host);
 
-  return signPersonKeyBinding({
-    personPublicKey: person.publicKey,
-    scope,
-    identityPrivateKey: identity.privateKey,
-    identityPublicJwk,
-  });
+  try {
+    return await signPersonKeyBinding({
+      personPublicKey: person.publicKey,
+      scope,
+      identityPrivateKey: identity.privateKey,
+      identityPublicJwk,
+      // The person key proves it's this member's (GRYT-2689). Without a token, a legacy binding.
+      ...(serverUserId ? { serverUserId, personPrivateKey: person.privateKey } : {}),
+    });
+  } finally {
+    person.privateKey.fill(0);
+  }
 }
 
 /** This device's MLS leaf on one server. The leaf key is random; the seed only certifies it. */
