@@ -252,8 +252,8 @@
     "@dnd-kit/core": "^6.3.1",
     "@dnd-kit/sortable": "^10.0.0",
     "@dnd-kit/utilities": "^3.2.2",
-    "@gryt/core": "0.35.8",
-    "@gryt/crypto": "0.17.3",
+    "@gryt/core": "0.36.0",
+    "@gryt/crypto": "0.18.0",
     "@gryt/owl": "^0.8.1",
     "@gryt/ui": "^0.55.1",
     "@gryt/voice": "0.12.0",
@@ -315,6 +315,6 @@
     "dmg-license": "1.0.11"
   },
   "resolutions": {
-    "@gryt/core/@gryt/crypto": "0.17.3"
+    "@gryt/core/@gryt/crypto": "0.18.0"
   }
 }
