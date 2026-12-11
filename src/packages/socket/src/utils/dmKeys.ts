@@ -1,3 +1,6 @@
+import { OwnMemberIdChanged } from "@gryt/core";
+import toast from "react-hot-toast";
+
 import { accountKeyProof, dmKeyBindingFor } from "@/common";
 
 import { thisDeviceCertificateName } from "../mls/deviceName";
@@ -28,7 +31,8 @@ export async function publishDmKey(
         resolve(reply?.ok !== false);
       });
     });
-  } catch {
+  } catch (e) {
+    if (e instanceof OwnMemberIdChanged) toast.error(e.message, { id: `own-member-id:${host}` });
     // No seed yet, or storage that will not answer. Nothing to retry against.
     return false;
   }
