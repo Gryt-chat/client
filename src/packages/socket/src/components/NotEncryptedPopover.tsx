@@ -12,8 +12,8 @@ function whyNotEncrypted(s: { changedWho: string | null; unusable: boolean; conf
   }
   const readable = `Whoever runs ${s.serverName} can read what you send here.`;
   if (s.ownKey) return `${readable} This device has no DM key yet.`;
-  if (s.claimed) return `${readable} ${s.who} is claiming another member’s key. Messages stay with the member who had it first.`;
-  if (s.conflict) return `${readable} ${s.who} and another member here showed up with the same key at once, so neither can be used.`;
+  if (s.claimed) return `${readable} Another member here had ${s.who}’s key first, so messages stay with them.`;
+  if (s.conflict) return `${readable} ${s.who} and another member here have the same key, so neither can be used.`;
   if (s.unusable) return `${readable} ${s.who}’s key didn’t check out, which usually means their app is too old for this.`;
   return s.who ? `${readable} ${s.who}’s app hasn’t set up a key for this server yet.` : readable;
 }
