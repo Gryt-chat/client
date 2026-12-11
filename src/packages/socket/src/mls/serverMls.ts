@@ -16,12 +16,11 @@ import {
   newMlsDevice,
   openLocalArchive,
   ownPersonPublicKey,
-  personKeyBindingFor,
   subscribeToLocalArchive,
 } from "@/common";
 
 import { showLinkedDeviceToast } from "../components/linkedDeviceToast";
-import { publishDmKey } from "../utils/dmKeys";
+import { personKeyBindingOrSay, publishDmKey } from "../utils/dmKeys";
 import { readMlsCapability, readMlsReports } from "./capability";
 import { thisDeviceCertificateName } from "./deviceName";
 import { askForHistory, askOwnDevices } from "./historyAsk";
@@ -359,7 +358,8 @@ async function sendPersonKey(host: string, state: HostState): Promise<void> {
   if (!accessToken || sendingPersonKey.has(host)) return;
   sendingPersonKey.add(host);
   try {
-    await publishPersonKey(state.socket, accessToken, await personKeyBindingFor(host));
+    const binding = await personKeyBindingOrSay(host);
+    if (binding) await publishPersonKey(state.socket, accessToken, binding);
   } finally {
     sendingPersonKey.delete(host);
   }
@@ -466,7 +466,9 @@ async function refresh(host: string): Promise<void> {
         state.local = session;
         setSource(host, session);
       }
-      await publishPersonKey(state.socket, accessToken, await personKeyBindingFor(host));
+      // An id this device won't sign for stops the publish, never the session: DMs still open.
+      const binding = await personKeyBindingOrSay(host);
+      if (binding) await publishPersonKey(state.socket, accessToken, binding);
     }
     // Never holds up the start: a device left behind is tried again on the next connect.
     await retireOldDevices(session).catch((e: unknown) => console.warn("[MLS] Retiring old devices failed:", e));
