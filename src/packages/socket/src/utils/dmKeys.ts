@@ -1,4 +1,7 @@
-import { accountKeyProof, dmKeyBindingFor } from "@/common";
+import { OwnMemberIdChanged } from "@gryt/core";
+import toast from "react-hot-toast";
+
+import { accountKeyProof, dmKeyBindingFor, personKeyBindingFor } from "@/common";
 
 import { thisDeviceCertificateName } from "../mls/deviceName";
 
@@ -6,6 +9,17 @@ import { thisDeviceCertificateName } from "../mls/deviceName";
  * Publishing this device's DM key. The one part of this that needs a socket;
  * deciding about everybody else's is `member-keys` in `@gryt/crypto`.
  */
+
+/** The person key binding to publish, or null with the reason shown when this device won't sign for the id. */
+export async function personKeyBindingOrSay(host: string): Promise<string | null> {
+  try {
+    return await personKeyBindingFor(host);
+  } catch (e) {
+    if (!(e instanceof OwnMemberIdChanged)) throw e;
+    toast.error(e.message, { id: `own-member-id:${host}` });
+    return null;
+  }
+}
 
 /**
  * Send this device's binding for a server it is a member of. **Do not gate this
@@ -28,7 +42,8 @@ export async function publishDmKey(
         resolve(reply?.ok !== false);
       });
     });
-  } catch {
+  } catch (e) {
+    if (e instanceof OwnMemberIdChanged) toast.error(e.message, { id: `own-member-id:${host}` });
     // No seed yet, or storage that will not answer. Nothing to retry against.
     return false;
   }

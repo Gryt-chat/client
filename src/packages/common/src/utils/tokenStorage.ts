@@ -1,3 +1,4 @@
+import { OWN_MEMBER_IDS_KEY } from "@gryt/core";
 import { jwtDecode } from "jwt-decode";
 
 import { forgetAllServerFileAccess, forgetServerFileAccess, hasServerFileAccess, holdServerFileAccess } from "./fileUrlAuth";
@@ -150,6 +151,8 @@ export function clearAllServerTokens(): void {
   };
   clear(localStorage, "localStorage");
   clear(sessionStorage, "sessionStorage");
+  // The ids this device signed its keys for go with the sessions, so the next account starts afresh.
+  localStorage.removeItem(OWN_MEMBER_IDS_KEY);
   forgetAllServerFileAccess();
 }
 

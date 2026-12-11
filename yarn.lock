@@ -551,18 +551,18 @@
   resolved "https://registry.yarnpkg.com/@floating-ui/utils/-/utils-0.2.12.tgz#afefe785949f16ac4cdd1e695935a321572dd56a"
   integrity sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww==
 
-"@gryt/core@0.35.8":
-  version "0.35.8"
-  resolved "https://registry.yarnpkg.com/@gryt/core/-/core-0.35.8.tgz#fed970f630bc8d062db07544c368d49140325931"
-  integrity sha512-8bRD7e3WH/Ll7Wo9WkWoCrOfsnVK7iiBmHRIJPJgFOfLiQE8hWe9uQDdC04M0rIOlfWAZsMTDBUMvgTd4fzX4A==
+"@gryt/core@0.36.1":
+  version "0.36.1"
+  resolved "https://registry.yarnpkg.com/@gryt/core/-/core-0.36.1.tgz#eac7d2ce75277e0a7f776be0ca558255ffd86ad1"
+  integrity sha512-QaJ2mBlWm2cVriVlLsutt22c/UkwbdnPcd9G27mVbAjROg2g3i/XC2g4kkQ6sN626tSByu8UR2vHTRAY1OEwjg==
   dependencies:
-    "@gryt/crypto" "0.17.3"
+    "@gryt/crypto" "0.18.0"
     "@noble/hashes" "^2.3.0"
 
-"@gryt/crypto@0.17.3":
-  version "0.17.3"
-  resolved "https://registry.yarnpkg.com/@gryt/crypto/-/crypto-0.17.3.tgz#bd072a99becbf66af7ed053a0997c97ea3202dbf"
-  integrity sha512-XenayU62/ihCgyPJCqmgFu/6BvusPwz7B8Yl3lFTkMLzEw1Ca03+BRbPa1vR2qXsxrxSesGAfWyg+b7xT4ukMQ==
+"@gryt/crypto@0.18.0":
+  version "0.18.0"
+  resolved "https://registry.yarnpkg.com/@gryt/crypto/-/crypto-0.18.0.tgz#6c6961c61bec98e8ed56dab85cc71ff162ca9e61"
+  integrity sha512-5W6hXKj/QqKP4FEi4vrvWapvls+UvdDvE3vFH+pohCqB32BViSBP52h6NjiCXFJ/YH4WB0GLU/5vBkaTYZZsJQ==
   dependencies:
     "@noble/ciphers" "^2"
     "@noble/curves" "^2.3.0"

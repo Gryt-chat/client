@@ -4,6 +4,7 @@
  */
 
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
 const { claimOutcomeToast, expectClaimOutcome, guestIsGone, takeClaimOutcome, CLAIM_OUTCOME_WAIT_MS } = await import(
   "../src/packages/lib/identityClaimOutcome.ts"
@@ -89,5 +90,21 @@ const message = (id: string, sender: string, reactions: { src: string; amount: n
   assert.equal(merged[0], untouched);
   assert.equal(merged[1].sender_server_id, account);
 }
+
+
+// The server writes `identityClaim`, so a "merged" reply must not reset the member id this device signs for (GRYT-2689).
+for (const file of ["src/packages/socket/src/hooks/registerServerSocketEvents.ts", "src/packages/lib/identityClaimOutcome.ts"]) {
+  const source = readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
+  assert.doesNotMatch(source, /ownMemberIds|OWN_MEMBER_IDS_KEY|forgetOwnMemberId/, `${file} touches the member id this device signs for`);
+}
+
+// Only this device's own sign-in or claim lets its signed id move (GRYT-2689), never the server's reply.
+const read = (file: string) => readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
+assert.match(read("src/packages/common/src/auth/answer-challenge.ts"), /if \(link\) await expectClaimedMemberId\(host\);/, "a claim this device sent doesn't open the id move");
+assert.equal(read("src/packages/common/src/hooks/useAccount.tsx").match(/await expectAccountMemberIds\(\);/g)?.length, 3, "a sign-in path doesn't open the id move");
+// An id this device won't sign for stops the person key publish, never the MLS session.
+const serverMls = read("src/packages/socket/src/mls/serverMls.ts");
+assert.doesNotMatch(serverMls, /personKeyBindingFor\(/, "serverMls signs a person key where a refusal stops the session");
+assert.match(read("src/packages/socket/src/utils/dmKeys.ts"), /if \(!\(e instanceof OwnMemberIdChanged\)\) throw e;[\s\S]*?return null;/);
 
 console.log("identity claim: outcome toasts and merged senders behave");

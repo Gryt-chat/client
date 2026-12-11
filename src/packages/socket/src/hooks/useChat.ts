@@ -274,6 +274,7 @@ export function useChat({
   const { sendChat, editMessage, retryQueueRef, performRetry, markLatestPendingFailed, holdSend, forgetSend, plaintextPrompt, confirmPlaintextSend, cancelPlaintextSend } = useChatSend({
     seal: sealing.seal,
     sealDecision: sealing.decision,
+    sealingPending: sealing.pending,
     sealFile: sealing.sealFile,
     currentConnection,
     activeConversationId,

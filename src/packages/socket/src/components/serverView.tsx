@@ -2089,6 +2089,7 @@ forumTags={activeDm ? [] : activeChannelForumTags}
                 {" "}
                 {plaintextPrompt.blockedBy
                   .map((blocked) => {
+                    if (blocked.reason === "own-key") return "This device has no DM key yet";
                     const who = memberNames[blocked.memberId]
                       ?? "Somebody in this conversation";
                     if (blocked.reason === "changed") return `${who} changed their key`;

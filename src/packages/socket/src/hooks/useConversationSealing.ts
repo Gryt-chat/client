@@ -13,6 +13,7 @@ import {
   sealForConversation,
 } from "@/common";
 
+import { sealPending } from "./sealPending";
 import { useSockets } from "./useSockets";
 
 /**
@@ -57,6 +58,8 @@ export interface ConversationSealing {
    * nothing, and right after a reconnect the member id is briefly missing.
    */
   canOpen: boolean;
+  /** A DM whose own key or member id is still loading: hold the send. */
+  pending: boolean;
 }
 
 export function useConversationSealing({
@@ -75,13 +78,15 @@ export function useConversationSealing({
   members: { server_user_id: string }[] | null;
 }): ConversationSealing {
   const { memberKeyStates } = useSockets();
-  const [keys, setKeys] = useState<DmKeyPair | null>(null);
+  // Undefined while deriving; null when there's no key to derive.
+  const [keys, setKeys] = useState<DmKeyPair | null | undefined>(undefined);
 
   useEffect(() => {
     if (!serverHost) {
       setKeys(null);
       return;
     }
+    setKeys(undefined);
 
     // Cancelled on a host change rather than left to land, so switching servers
     // cannot leave one server's keys in place while another's are derived.
@@ -103,16 +108,15 @@ export function useConversationSealing({
     // A channel, or a conversation this client does not know yet. Neither is
     // sealable and neither is anybody's fault, so `blockedBy` stays empty.
     if (!members) return { kind: "plaintext", blockedBy: [] };
+    // Still loading our own key or id: `pending` holds the send meanwhile.
+    if (keys === undefined || !myServerUserId) return { kind: "plaintext", blockedBy: [] };
 
     return decideSealing({
       members: members.map((member) => ({
         memberId: member.server_user_id,
         keyState: memberKeyStates[serverHost]?.[member.server_user_id],
       })),
-      self:
-        keys && myServerUserId
-          ? { memberId: myServerUserId, publicKey: keys.publicKey }
-          : null,
+      self: keys ? { memberId: myServerUserId, publicKey: keys.publicKey } : null,
     });
   }, [members, memberKeyStates, serverHost, keys, myServerUserId]);
 
@@ -166,8 +170,9 @@ export function useConversationSealing({
   /* Stable identity: `useChat` has an effect that depends on this, and a new
      object every render re-ran it every render. */
   const canOpen = !!keys && !!myServerUserId;
+  const pending = sealPending(members, keys, myServerUserId);
   return useMemo(
-    () => ({ decision, seal, sealFile, openFile, open, canOpen }),
-    [decision, seal, sealFile, openFile, open, canOpen],
+    () => ({ decision, seal, sealFile, openFile, open, canOpen, pending }),
+    [decision, seal, sealFile, openFile, open, canOpen, pending],
   );
 }
