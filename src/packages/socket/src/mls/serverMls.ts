@@ -7,6 +7,7 @@ import {
   getLocalArchiveSnapshot,
   getOwnServerUserId,
   getServerAccessToken,
+  getServerHttpBase,
   getUploadsFileUrl,
   getValidIdentityToken,
   identityScopeFor,
@@ -21,6 +22,7 @@ import {
 
 import { showLinkedDeviceToast } from "../components/linkedDeviceToast";
 import { personKeyBindingOrSay, publishDmKey } from "../utils/dmKeys";
+import { waitForProof } from "../utils/proofGate";
 import { readMlsCapability, readMlsReports } from "./capability";
 import { thisDeviceCertificateName } from "./deviceName";
 import { askForHistory, askOwnDevices } from "./historyAsk";
@@ -442,6 +444,7 @@ async function refresh(host: string): Promise<void> {
         },
         archiveListener: () => (archiveListener ? (m) => archiveListener?.(host, m) : null),
         onOwnDevicesChanged: () => void checkOwnDevices(host),
+        proved: () => waitForProof(getServerHttpBase(host)),
       });
       state.session.onChange((conversationId) => relayChannel?.postMessage({ changed: host, conversationId }));
       state.local = state.session;
