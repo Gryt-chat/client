@@ -143,7 +143,9 @@ const grant = { fileKey: { key, user: "user-1", until: 1_790_043_200, now: nowMs
 {
   tokens.removeServerFileToken(HOST);
   assert.deepEqual(carries(getUploadsFileUrl(HOST, FILE)), [], "a forgotten server still gets signed URLs");
+  localStorage.setItem("ownMemberIds", '{"srv:a k1":"guest"}');
   tokens.clearAllServerTokens();
+  assert.ok(!localStorage.has("ownMemberIds"), "signing out kept the member ids this device signed for (GRYT-2689)");
   assert.equal(access.hasServerFileAccess("old.example"), false, "signing out left a server's file access in memory");
   assert.ok(!localStorage.has("fileToken_old.example") && !sessionStorage.has("fileToken_other.example"), "signing out left a file token on disk");
 }

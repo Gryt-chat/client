@@ -30,6 +30,7 @@ import {
   checkApproveTicket,
   evaluateMemberKeys,
   forgetGuestScope,
+  forgetOwnMemberIdOn,
   getCertificateSub,
   identityScopeFor,
   localPeerPinStore,
@@ -345,9 +346,11 @@ export function registerServerSocketEvents(socket: Socket, host: string, ctx: Se
       (e: Error) => toast.error(e.message),
     );
 
-    // The earlier of the two publishes, so the key is on the server before the
-    // first member list goes out and nobody sees them appear without one.
-    if (firstTimeOnThisSocket(socket, DM_KEY)) void publishDmKey(socket, host);
+    // The earlier of the two publishes, so the key is out before the first member list.
+    // A merged guest is a different member now: forget the id it signed for, then publish as the account.
+    const firstPublish = firstTimeOnThisSocket(socket, DM_KEY);
+    if (joinInfo.identityClaim === "merged") void forgetOwnMemberIdOn(host).then(() => publishDmKey(socket, host));
+    else if (firstPublish) void publishDmKey(socket, host);
     if (joinInfo.refreshToken) {
       setServerRefreshToken(host, joinInfo.refreshToken);
     }
