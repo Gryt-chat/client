@@ -6,11 +6,12 @@ import type { SealDecision } from "@/common";
 import { PiShieldSlashFill } from "../../../../lib/icons";
 import { setMarksHidden, useMarksHidden } from "../lib/unencryptedMarks";
 
-function whyNotEncrypted(s: { changedWho: string | null; unusable: boolean; who: string | null; serverName: string }): string {
+function whyNotEncrypted(s: { changedWho: string | null; unusable: boolean; ownKey: boolean; who: string | null; serverName: string }): string {
   if (s.changedWho) {
     return `${s.changedWho}’s app is using a different key than last time. That’s normal after a reinstall or a new phone. It’s also what somebody pretending to be them would look like, so nothing is encrypted to it until you say so.`;
   }
   const readable = `Whoever runs ${s.serverName} can read what you send here.`;
+  if (s.ownKey) return `${readable} This device has no DM key yet.`;
   if (s.unusable) return `${readable} ${s.who}’s key didn’t check out, which usually means their app is too old for this.`;
   return s.who ? `${readable} ${s.who}’s app hasn’t set up a key for this server yet.` : readable;
 }
@@ -47,7 +48,8 @@ export function NotEncryptedPopover({
   const changed = blocked.find((b) => b.reason === "changed");
   const changedWho = changed ? memberNames[changed.memberId] ?? "Somebody here" : null;
 
-  const why = whyNotEncrypted({ changedWho, unusable: first?.reason === "unusable", who, serverName });
+  const ownKey = first?.reason === "own-key";
+  const why = whyNotEncrypted({ changedWho, unusable: first?.reason === "unusable", ownKey, who, serverName });
 
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
@@ -66,7 +68,7 @@ export function NotEncryptedPopover({
             </span>
             <p className="m-0 text-[13px]" style={{ lineHeight: 1.5, color: "var(--gryt-neutral-11)" }}>{why}</p>
 
-            {blocked.length > 0 && (
+            {blocked.length > 0 && !ownKey && (
               <>
                 <span className="mt-1 text-xs font-bold">What can I do?</span>
                 {changedWho ? (
