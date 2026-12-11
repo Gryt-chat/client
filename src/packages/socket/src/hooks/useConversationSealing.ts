@@ -13,6 +13,7 @@ import {
   sealForConversation,
 } from "@/common";
 
+import { sealPending } from "./sealPending";
 import { useSockets } from "./useSockets";
 
 /**
@@ -57,6 +58,8 @@ export interface ConversationSealing {
    * nothing, and right after a reconnect the member id is briefly missing.
    */
   canOpen: boolean;
+  /** A DM whose own key or member id is still loading: hold the send. */
+  pending: boolean;
 }
 
 export function useConversationSealing({
@@ -105,7 +108,7 @@ export function useConversationSealing({
     // A channel, or a conversation this client does not know yet. Neither is
     // sealable and neither is anybody's fault, so `blockedBy` stays empty.
     if (!members) return { kind: "plaintext", blockedBy: [] };
-    // Still loading our own key or id: not a reason to stop a send yet.
+    // Still loading our own key or id: `pending` holds the send meanwhile.
     if (keys === undefined || !myServerUserId) return { kind: "plaintext", blockedBy: [] };
 
     return decideSealing({
@@ -167,8 +170,9 @@ export function useConversationSealing({
   /* Stable identity: `useChat` has an effect that depends on this, and a new
      object every render re-ran it every render. */
   const canOpen = !!keys && !!myServerUserId;
+  const pending = sealPending(members, keys, myServerUserId);
   return useMemo(
-    () => ({ decision, seal, sealFile, openFile, open, canOpen }),
-    [decision, seal, sealFile, openFile, open, canOpen],
+    () => ({ decision, seal, sealFile, openFile, open, canOpen, pending }),
+    [decision, seal, sealFile, openFile, open, canOpen, pending],
   );
 }

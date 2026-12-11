@@ -48,6 +48,8 @@ interface UseChatSendParams {
   setRestoreText: Dispatch<SetStateAction<string | null>>;
   /** Whether the next message can be sealed, and who is stopping it. */
   sealDecision: SealDecision;
+  /** A DM whose own key or member id is still loading: nothing is sent until both are known. */
+  sealingPending?: boolean;
   canSend: boolean;
   isRateLimited: boolean;
   isVoiceChannelTextChat: boolean;
@@ -104,6 +106,7 @@ export function useChatSend({
   setMessageCache,
   setRestoreText,
   sealDecision,
+  sealingPending = false,
   canSend,
   isRateLimited,
   isVoiceChannelTextChat,
@@ -246,6 +249,8 @@ export function useChatSend({
 
   markLatestPendingFailedRef.current = markLatestPendingFailed;
 
+  const sealingPendingRef = useRef(sealingPending);
+  sealingPendingRef.current = sealingPending;
   const canSendRef = useRef(canSend);
   sealDecisionRef.current = sealDecision;
   canSendRef.current = canSend;
@@ -285,6 +290,12 @@ export function useChatSend({
     if (!body && files.length === 0) return;
     // The composer this came from, if it has to go back.
     const returnTo = draftKey(serverHost, activeConversationId);
+
+    if (sealingPendingRef.current) {
+      toast.error("This conversation is still loading. Try again in a moment.");
+      returnDraft(returnTo, { text: body, files });
+      return;
+    }
 
     const gateKey = plaintextGateKey();
     if (gateKey && !plaintextOkRef.current.has(gateKey)) {

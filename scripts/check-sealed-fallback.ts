@@ -29,3 +29,18 @@ assert.match(send, /\} catch \{\s*\n\s*sealFailed = true;/);
 assert.match(send, /else payload\.text = entry\.text;/, "a channel message is no longer sent at all");
 
 console.log("sealed fallback: ok, the send refuses to downgrade");
+
+// While this device's DM key or member id loads, a DM send waits rather than going out unasked (GRYT-2689).
+const { sealPending } = await import("../src/packages/socket/src/hooks/sealPending.ts");
+const dm = [{ server_user_id: "u2" }];
+assert.equal(sealPending(dm, undefined, "u1"), true, "a send while the key loads goes out unasked");
+assert.equal(sealPending(dm, { publicKey: new Uint8Array(32) }, undefined), true, "a send before the member id goes out unasked");
+assert.equal(sealPending(dm, { publicKey: new Uint8Array(32) }, "u1"), false);
+assert.equal(sealPending(dm, null, "u1"), false, "no key at all is asked about, not held");
+assert.equal(sealPending(null, undefined, undefined), false, "a channel send was held");
+assert.match(
+  send,
+  /if \(sealingPendingRef\.current\) \{\s*\n[^\n]*\n\s*returnDraft\(returnTo, \{ text: body, files \}\);\s*\n\s*return;\s*\n\s*\}\s*\n\s*const gateKey = plaintextGateKey\(\);/,
+  "sendChat no longer holds a DM send before the plaintext ask",
+);
+console.log("sealed fallback: ok, a DM send waits for this device's key and id");
