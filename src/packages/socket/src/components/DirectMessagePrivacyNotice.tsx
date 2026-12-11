@@ -21,7 +21,8 @@ function plaintextReason(decision: SealDecision | undefined): string | null {
   if (!decision || decision.kind !== "plaintext") return null;
   const reasons = new Set(decision.blockedBy.map((b) => b.reason));
   if (reasons.has("own-key")) return "This device has no DM key yet.";
-  if (reasons.has("conflict")) return "Two members here claim the same key.";
+  if (reasons.has("claimed")) return "Somebody here is claiming another member's key.";
+  if (reasons.has("conflict")) return "Two members here have the same key, so neither can be used.";
   if (reasons.has("changed")) return "Somebody here changed their key.";
   if (reasons.has("unusable")) return "Somebody here has a key this app can't use.";
   if (reasons.has("no-key")) return "Somebody here hasn't set up a key yet.";
