@@ -6,8 +6,8 @@ import { comparisonCode, identityScopeFor, localPeerPinStore, ownComparisonSide,
 import { useSockets } from "./useSockets";
 
 export interface PeerKeyCheck {
-  /** "known": the key we have pinned; "changed": a new one waiting to be trusted; null: nothing to compare yet. */
-  kind: "known" | "changed" | null;
+  /** "known": the key we have pinned; "changed": a new one waiting to be trusted; "conflict": another member claims it too. */
+  kind: "known" | "changed" | "conflict" | null;
   code: string | null;
   comparedAt: number | null;
   /** They read back the same code. A changed key is trusted by this too. Returns false when the key moved meanwhile. */
@@ -33,8 +33,8 @@ export function usePeerKeyCheck(serverHost: string | undefined, serverUserId: st
 
   let theirs: { thumbprint: string; dmPublicKey: string } | null = null;
   if (decision?.kind === "known") theirs = { thumbprint: decision.pin.thumbprint, dmPublicKey: decision.pin.dmPublicKey };
-  if (decision?.kind === "changed") theirs = { thumbprint: decision.verified.identityThumbprint, dmPublicKey: base64Url(decision.verified.dmPublicKey) };
-  const kind = decision?.kind === "known" || decision?.kind === "changed" ? decision.kind : null;
+  if (decision?.kind === "changed" || decision?.kind === "conflict") theirs = { thumbprint: decision.verified.identityThumbprint, dmPublicKey: base64Url(decision.verified.dmPublicKey) };
+  const kind = decision?.kind === "known" || decision?.kind === "changed" || decision?.kind === "conflict" ? decision.kind : null;
 
   return {
     kind,
@@ -43,7 +43,9 @@ export function usePeerKeyCheck(serverHost: string | undefined, serverUserId: st
     confirm() {
       if (!serverHost || !serverUserId || !theirs || !decision) return false;
       const scope = identityScopeFor(serverHost);
-      if (decision.kind === "changed") pinPeerKey(scope, serverUserId, decision.verified);
+      const pinned = getPeerPin(localPeerPinStore, scope, serverUserId);
+      const repin = decision.kind === "changed" || (decision.kind === "conflict" && (pinned?.thumbprint !== theirs.thumbprint || pinned.dmPublicKey !== theirs.dmPublicKey));
+      if (repin) pinPeerKey(scope, serverUserId, decision.verified);
       // The pin's person key has to match too, so it's read back rather than left out.
       const personPublicKey = getPeerPin(localPeerPinStore, scope, serverUserId)?.personPublicKey;
       const ok = markPeerCompared(localPeerPinStore, scope, serverUserId, { ...theirs, personPublicKey });
