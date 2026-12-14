@@ -551,25 +551,25 @@
   resolved "https://registry.yarnpkg.com/@floating-ui/utils/-/utils-0.2.12.tgz#afefe785949f16ac4cdd1e695935a321572dd56a"
   integrity sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww==
 
-"@gryt/core@0.36.1":
-  version "0.36.1"
-  resolved "https://registry.yarnpkg.com/@gryt/core/-/core-0.36.1.tgz#eac7d2ce75277e0a7f776be0ca558255ffd86ad1"
-  integrity sha512-QaJ2mBlWm2cVriVlLsutt22c/UkwbdnPcd9G27mVbAjROg2g3i/XC2g4kkQ6sN626tSByu8UR2vHTRAY1OEwjg==
+"@gryt/core@0.36.2":
+  version "0.36.2"
+  resolved "https://registry.yarnpkg.com/@gryt/core/-/core-0.36.2.tgz#8a034ff3950bdaf2fd979686e6018fd75d6ced5e"
+  integrity sha512-idzREimSoYEa1Yc3NFXrBt/L7nrWBLkdiz1+Ruj18qMcG9B3/uHAzCLecZ3mRCHCJ4urk9zornXQhM+sfP3RwQ==
   dependencies:
-    "@gryt/crypto" "0.18.0"
+    "@gryt/crypto" "0.18.1"
     "@noble/hashes" "^2.3.0"
 
-"@gryt/crypto@0.18.0":
-  version "0.18.0"
-  resolved "https://registry.yarnpkg.com/@gryt/crypto/-/crypto-0.18.0.tgz#6c6961c61bec98e8ed56dab85cc71ff162ca9e61"
-  integrity sha512-5W6hXKj/QqKP4FEi4vrvWapvls+UvdDvE3vFH+pohCqB32BViSBP52h6NjiCXFJ/YH4WB0GLU/5vBkaTYZZsJQ==
+"@gryt/crypto@0.18.1":
+  version "0.18.1"
+  resolved "https://registry.yarnpkg.com/@gryt/crypto/-/crypto-0.18.1.tgz#48168009347b3dbfbf592d6b2184e9338ae42a48"
+  integrity sha512-r+/Xu+zfQcTF6B2KVXXZBOoWmajY6ZSI61Leoc+STenRk2ukmEySdV5OfS+dm9FHwurpEsGmzfxfl7N+O6t9kQ==
   dependencies:
     "@noble/ciphers" "^2"
     "@noble/curves" "^2.3.0"
     "@noble/hashes" "^2.3.0"
     "@scure/bip39" "^2.3.0"
     fflate "0.8.3"
-    ts-mls "npm:@gryt/ts-mls@1.6.4-gryt.1"
+    ts-mls "npm:@gryt/ts-mls@1.6.4-gryt.2"
 
 "@gryt/owl@^0.8.1":
   version "0.8.1"
@@ -5007,10 +5007,10 @@ ts-api-utils@^1.3.0:
   resolved "https://registry.npmjs.org/ts-api-utils/-/ts-api-utils-1.4.3.tgz"
   integrity sha512-i3eMG77UTMD0hZhgRS562pv83RC6ukSAC2GMNWc+9dieh/+jDM5u5YG+NHX6VNDRHQcHwmsTHctP9LhbC3WxVw==
 
-"ts-mls@npm:@gryt/ts-mls@1.6.4-gryt.1":
-  version "1.6.4-gryt.1"
-  resolved "https://registry.yarnpkg.com/@gryt/ts-mls/-/ts-mls-1.6.4-gryt.1.tgz#026d5601f2b8a08e7f7b401cc14b35d352e54449"
-  integrity sha512-+QYmVFE0j6/TVSa/zQMn/16/egLSTKVGIYcCYXiLPOTReJAVpnS65NBMkSvtopm1QSUQloseK9h2DZfN6jLaNQ==
+"ts-mls@npm:@gryt/ts-mls@1.6.4-gryt.2":
+  version "1.6.4-gryt.2"
+  resolved "https://registry.yarnpkg.com/@gryt/ts-mls/-/ts-mls-1.6.4-gryt.2.tgz#4a4c1a516564821518c883c249cfa0d5f523e6c2"
+  integrity sha512-zyuqbx/fLV771lR+frItXHHsxraOksrbLgy4JbUplOkH4trFToXAh+gFqlwhKJiUgEyQneGpY86ZsHavpq3/Qw==
   dependencies:
     "@hpke/core" "1.9.0"
 
