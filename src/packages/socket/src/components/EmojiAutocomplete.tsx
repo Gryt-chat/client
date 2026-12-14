@@ -1,3 +1,4 @@
+import { UnicodeEmoji } from "@gryt/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { type EmojiEntry, getRecentEmojis, searchEmojis } from "../utils/emojiData";
@@ -146,7 +147,7 @@ export const EmojiAutocomplete = ({ query, visible, onSelect, onClose, serverHos
               fontSize: "20px",
             }}
           >
-            {entry.emoji}
+            {entry.emoji && <UnicodeEmoji emoji={entry.emoji} />}
             {!entry.emoji && entry.url && (
               <img
                 src={entry.url}
