@@ -1,11 +1,13 @@
 import { useState } from "react";
 
+import { getServerHttpBase } from "@/common";
+
 import { gameIconUrl } from "../lib/gameCard";
 
 /** A game's mirrored icon, or a plain placeholder when there is no id or the fetch 404s. */
-export function GameIcon({ appId, name, size = 32 }: { appId: string | undefined; name: string; size?: number }) {
+export function GameIcon({ appId, name, size = 32, host }: { appId: string | undefined; name: string; size?: number; host?: string }) {
   const [failed, setFailed] = useState(false);
-  const url = gameIconUrl(appId);
+  const url = gameIconUrl(appId, host ? getServerHttpBase(host) : undefined);
 
   if (!url || failed) {
     return (
