@@ -14,7 +14,7 @@ import { getElectronAPI, isElectron, type RichPresenceSocketStatus } from "../..
 import type { RichActivity } from "../../../../lib/richActivity";
 import { heldNotice } from "../components/richPresenceCopy";
 import { subscribeWithSnapshot } from "./liveSnapshot";
-import type { VoiceTileLayout, VoiceTwoPersonLayout } from "./settingsStorage";
+import type { EmojiStyle, VoiceTileLayout, VoiceTwoPersonLayout } from "./settingsStorage";
 import { type ScalabilityMode, type ScreenShareCodec, settingsInit, type VideoCodec } from "./settingsStorage";
 import { loadAudioFromCache, useAudioSettings } from "./useAudioSettings";
 import { getUserValue, loadForUser, setUserValue } from "./userStorage";
@@ -79,6 +79,7 @@ function useSettingsHook() {
   /* Off, and the default is the decision: a toggle that starts on is not consent,
      it is something somebody has to find out about and turn off. */
   const [googleFontsEnabled, setGoogleFontsEnabled] = useState(false);
+  const [emojiStyle, setEmojiStyle] = useState<EmojiStyle>("gryt");
   const [chatMediaVolume, setChatMediaVolume] = useState(50);
   const [blurProfanity, setBlurProfanityState] = useState(true);
   const [smileyConversion, setSmileyConversionState] = useState(true);
@@ -156,6 +157,7 @@ function useSettingsHook() {
       setShowVideoDebugOverlay(getUserValue("showVideoDebugOverlay", false));
       setShowPeerLatency(getUserValue("showPeerLatency", true));
       setGoogleFontsEnabled(getUserValue("googleFontsEnabled", false));
+      setEmojiStyle(getUserValue<EmojiStyle>("emojiStyle", "gryt") === "system" ? "system" : "gryt");
       setChatMediaVolume(getUserValue("chatMediaVolume", 50));
       setBlurProfanityState(getUserValue("blurProfanity", true));
       setSmileyConversionState(getUserValue("smileyConversion", true));
@@ -335,6 +337,11 @@ function useSettingsHook() {
   function updateShowPeerLatency(value: boolean) {
     setShowPeerLatency(value);
     setUserValue("showPeerLatency", value);
+  }
+
+  function updateEmojiStyle(value: EmojiStyle) {
+    setEmojiStyle(value);
+    setUserValue("emojiStyle", value);
   }
 
   function updateGoogleFontsEnabled(value: boolean) {
@@ -625,6 +632,8 @@ function useSettingsHook() {
     showPeerLatency,
     googleFontsEnabled,
     setGoogleFontsEnabled: updateGoogleFontsEnabled,
+    emojiStyle,
+    setEmojiStyle: updateEmojiStyle,
     setShowPeerLatency: updateShowPeerLatency,
     chatMediaVolume,
     setChatMediaVolume: updateChatMediaVolume,

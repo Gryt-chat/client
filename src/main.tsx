@@ -30,7 +30,7 @@ import {
 } from "@/common";
 import { ThemeEditorPanel } from "@/settings";
 import { useSettings } from "@/settings";
-import { ServerPluginsModal } from "@/socket";
+import { GrytEmoji, ServerPluginsModal } from "@/socket";
 import { VoiceProvider } from "@/webRTC";
 
 import { App } from "./App.tsx";
@@ -234,7 +234,9 @@ initGlobalStorage().then(() => {
       <VoiceProvider>
         {/* Popups flip below their trigger rather than open over the title bar (GRYT-1784). */}
         <OverlayInsetProvider top={isElectron() && drawsWindowChrome() ? TITLEBAR_HEIGHT : 0}>
-          <ThemedApp />
+          <GrytEmoji>
+            <ThemedApp />
+          </GrytEmoji>
         </OverlayInsetProvider>
       </VoiceProvider>
     </React.StrictMode>,

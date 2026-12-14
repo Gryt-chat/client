@@ -84,5 +84,5 @@ test("old plaintext moves by itself once the key has worked, keeps its sent date
     await expect(tip).toContainText(String(new Date().getFullYear()));
   }
   await expect(messageRow(alice.page, theirs)).toContainText(mine);
-  await expect(alice.page.locator('[data-message-id="re-p-reacted"]')).toContainText("👍");
+  await expect(alice.page.locator('[data-message-id="re-p-reacted"]').getByRole("button", { name: "👍 1" })).toBeVisible();
 });

@@ -3,6 +3,9 @@ import { IS_BETA_BUILD } from "@/common";
 import type { RichActivity } from "../../../../lib/richActivity";
 import { AUDIO_DEFAULTS } from "./useAudioSettings";
 
+/** Gryt draws emoji from its own pack; system leaves them to the operating system's font. */
+export type EmojiStyle = "gryt" | "system";
+
 /**
  * How the voice grid places tiles. "bento" fills the view, shares and cameras first;
  * "meet" reproduces Google Meet as measured; "large" picks the biggest equal tiles.
@@ -177,6 +180,8 @@ export interface Settings {
   googleFontsEnabled: boolean;
   setShowPeerLatency: (value: boolean) => void;
   setGoogleFontsEnabled: (value: boolean) => void;
+  emojiStyle: EmojiStyle;
+  setEmojiStyle: (value: EmojiStyle) => void;
 
   notificationBadgeEnabled: boolean;
   desktopNotificationsEnabled: boolean;
@@ -391,6 +396,8 @@ export const settingsInit: Settings = {
   googleFontsEnabled: false,
   setShowPeerLatency: noop,
   setGoogleFontsEnabled: noop,
+  emojiStyle: "gryt",
+  setEmojiStyle: noop,
 
   notificationBadgeEnabled: AUDIO_DEFAULTS.notificationBadgeEnabled,
   desktopNotificationsEnabled: AUDIO_DEFAULTS.desktopNotificationsEnabled,
