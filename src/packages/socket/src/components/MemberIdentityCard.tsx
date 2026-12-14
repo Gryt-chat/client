@@ -5,6 +5,7 @@ import toast from "react-hot-toast";
 import {
   generatedAvatarColor,
   getOwnServerUserId,
+  getServerHttpBase,
   getUploadsFileUrl,
   resolveAvatarSrc,
   useTheme,
@@ -220,6 +221,7 @@ export function MemberIdentityCard({
       bannerType={member.bannerVideo ? "video" : "image"}
       bannerUrl={member.bannerFileId && serverHost ? getUploadsFileUrl(serverHost, member.bannerFileId) : null}
       game={offline ? null : member.richActivity}
+      serverBase={serverHost ? getServerHttpBase(serverHost) : undefined}
       chips={chips}
       appearance={resolvedAppearance}
       seedKey={member.serverUserId}
