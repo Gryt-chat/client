@@ -1,6 +1,8 @@
 import { Avatar, MemberItem as MemberRow } from "@gryt/ui";
 import { useEffect, useState } from "react";
 
+import { previewImageSrc } from "@/common";
+
 import { DiscordLogo } from "../../../../lib/icons";
 import { useSockets } from "../hooks/useSockets";
 import { bridgeFetch } from "./discordBridgeApi";
@@ -11,7 +13,7 @@ type DiscordStatus = "online" | "idle" | "dnd" | "offline";
 interface DiscordPerson {
   discordUserId: string;
   name: string;
-  avatar: string;
+  avatarId: string | null;
   status: DiscordStatus;
 }
 
@@ -67,8 +69,8 @@ export function DiscordMemberSection({ host, avatarsOnly, className }: { host: s
               name={p.name}
               offline={p.status === "offline"}
               avatar={
-                <DiscordOnlyBadge name={p.name} avatar={p.avatar} status={s.label ?? (p.status === "online" ? "Online" : "Offline")} size={avatarsOnly ? 11 : 14}>
-                  <Avatar size="small" className={avatarsOnly ? "h-6 w-6 text-[10px]" : undefined} src={p.avatar} fallback={p.name[0]} alt="" />
+                <DiscordOnlyBadge name={p.name} avatar={previewImageSrc(host, p.avatarId)} status={s.label ?? (p.status === "online" ? "Online" : "Offline")} size={avatarsOnly ? 11 : 14}>
+                  <Avatar size="small" className={avatarsOnly ? "h-6 w-6 text-[10px]" : undefined} src={previewImageSrc(host, p.avatarId)} fallback={p.name[0]} alt="" />
                 </DiscordOnlyBadge>
               }
               status={s.label}

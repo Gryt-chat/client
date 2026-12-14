@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import toast from "react-hot-toast";
 
-import { getServerAccessToken, getServerHttpBase } from "@/common";
+import { getServerAccessToken, getServerHttpBase, previewImageSrc } from "@/common";
 
 export type Target = "new" | "skip" | string;
 
@@ -17,7 +17,7 @@ export interface DiscordChannel {
 export interface Person {
   discordUserId: string;
   name: string | null;
-  avatar: string | null;
+  avatar: string | undefined;
   messages: number;
   linkedTo: string | null;
   proof: "code" | "admin" | null;
@@ -80,7 +80,9 @@ export function usePeople(host: string) {
   const [people, setPeople] = useState<Person[] | null>(null);
   const load = useCallback(async () => {
     const res = await bridgeFetch(host, "/bridge/people");
-    if (res.ok) setPeople(((await res.json()) as { people: Person[] }).people);
+    if (!res.ok) return;
+    const { people: found } = (await res.json()) as { people: (Omit<Person, "avatar"> & { avatarId: string | null })[] };
+    setPeople(found.map((p) => ({ ...p, avatar: previewImageSrc(host, p.avatarId) })));
   }, [host]);
   useEffect(() => void load(), [load]);
 

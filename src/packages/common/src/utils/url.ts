@@ -187,6 +187,10 @@ export function getExternalEmojiUrl(host: string, src: string): string {
   return `${getServerHttpBase(host)}/api/emojis/external?${params}`;
 }
 
+export function previewImageSrc(host: string, id: string | null | undefined): string | undefined {
+  return id ? getPreviewImageUrl(host, id) : undefined;
+}
+
 /** `url` signed again when it is an upload link, for a URL held longer than its few minutes. */
 export function freshUploadsFileUrl(url: string): string {
   let parsed: URL;
