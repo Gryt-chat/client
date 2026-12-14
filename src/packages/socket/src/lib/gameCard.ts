@@ -1,5 +1,3 @@
-import { getServerHttpBase } from "@/common";
-
 import type { RichActivity } from "../../../../lib/richActivity";
 
 /**
@@ -35,10 +33,10 @@ export function partyText(party: RichActivity["party"]): string | null {
   return party.max ? `${party.size} of ${party.max}` : `${party.size} in party`;
 }
 
-/** Mirrored icons, never Discord's CDN. Another member's game goes through `host`, so the CDN never sees who looked. */
-export function gameIconUrl(appId: string | undefined, host?: string): string | null {
+/** Mirrored icons, never Discord's CDN. Another member's game goes through `serverBase`, so the CDN never sees who looked. */
+export function gameIconUrl(appId: string | undefined, serverBase?: string): string | null {
   if (!appId || !/^\d{1,32}$/.test(appId)) return null;
-  if (host) return `${getServerHttpBase(host)}/api/link-preview/game-icon/${appId}`;
+  if (serverBase) return `${serverBase}/api/link-preview/game-icon/${appId}`;
   return `https://cdn.jsdelivr.net/gh/Gryt-chat/rich-presence@main/icons/${appId}.avif`;
 }
 
