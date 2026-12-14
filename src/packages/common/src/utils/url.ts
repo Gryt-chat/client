@@ -181,6 +181,12 @@ export function getPreviewImageUrl(host: string, id: string): string {
   return `${getServerHttpBase(host)}/api/link-preview/image/${encodeURIComponent(id)}?${params}`;
 }
 
+/** Another server's emoji, loaded through `host` so that server never sees the reader (GRYT-2715). */
+export function getExternalEmojiUrl(host: string, src: string): string {
+  const params = new URLSearchParams([["src", src], ...fileAccessParams(host, `external-emoji:${src}`, false)]);
+  return `${getServerHttpBase(host)}/api/emojis/external?${params}`;
+}
+
 /** `url` signed again when it is an upload link, for a URL held longer than its few minutes. */
 export function freshUploadsFileUrl(url: string): string {
   let parsed: URL;

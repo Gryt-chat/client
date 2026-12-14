@@ -6,7 +6,7 @@ import rehypeHighlight from "rehype-highlight";
 import remarkBreaks from "remark-breaks";
 import remarkGfm from "remark-gfm";
 
-import { getServerAccessToken, getServerHttpBase, useTheme } from "@/common";
+import { getExternalEmojiUrl, getServerAccessToken, getServerHttpBase, useTheme } from "@/common";
 import { nameTagsFor } from "@/lib/nameTags";
 
 import { PiCheck, PiCopyFill } from "../../../../lib/icons";
@@ -501,7 +501,7 @@ export const MarkdownRenderer = memo(({
           return (
             <Tooltip title={emojiId}>
               <img
-                src={src}
+                src={local || !serverHost ? src : getExternalEmojiUrl(serverHost, src)}
                 alt={alt || ""}
                 className="inline-emoji"
                 style={{
