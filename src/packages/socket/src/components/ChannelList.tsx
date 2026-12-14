@@ -15,6 +15,7 @@ import {
   HideMutedChannelsItem,
   NotificationLevelMenu,
   type NotificationScope,
+  previewImageSrc,
   resolveAvatarSrc,
   resolveLevel,
   setHideMuted,
@@ -546,7 +547,7 @@ export const ChannelList = ({
                           isAFK={clients[id].isAFK}
                           nickname={clients[id].nickname}
                           discordOnly={!!clients[id].discord}
-                          avatarSrc={clients[id].discord?.avatar ?? resolveAvatarSrc(
+                          avatarSrc={previewImageSrc(serverHost, clients[id].discord?.avatarId) ?? resolveAvatarSrc(
                             clients[id].serverUserId && avatarByServerUserId.get(clients[id].serverUserId)
                               ? getUploadsFileUrl(serverHost, avatarByServerUserId.get(clients[id].serverUserId) as string, { thumb: true })
                               : undefined,

@@ -4,7 +4,7 @@ import { useMicrophone, useSFU } from "@gryt/voice";
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { getUploadsFileUrl, resolveAvatarSrc } from "@/common";
+import { getUploadsFileUrl, previewImageSrc, resolveAvatarSrc } from "@/common";
 import { isSoundOff, useShareWindowsVersion } from "@/webRTC/src/adapters/shareWindows";
 
 import { PiCameraFill, PiMicrophoneSlashFill, PiMonitorArrowUpFill, PiSpeakerSlashFill } from "../../../../lib/icons";
@@ -688,7 +688,7 @@ export function VoiceParticipantCard({
         <Avatar
           size={compact ? "small" : "medium"}
           fallback={client.nickname[0]}
-          src={client.discord?.avatar ?? resolveAvatarSrc(
+          src={previewImageSrc(serverHost, client.discord?.avatarId) ?? resolveAvatarSrc(
             avatarFileId
               ? // Full size: the tile draws up to 192 device px, past the 128px thumbnail, and animates.
                 // A video avatar gets its still poster instead, since this <img> can't play it.

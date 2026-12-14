@@ -27,7 +27,7 @@ export type Client = {
   status?: UserStatus;
   lastSeen?: Date;
   /** Someone in a bridged Discord voice channel, not a member here: their Discord name and picture. */
-  discord?: { name: string; avatar: string };
+  discord?: { name: string; avatarId: string | null };
 };
 
 export type Clients = { [id: string]: Client };

@@ -106,7 +106,7 @@ export function DiscordPeople({ people: hook, members }: { people: ReturnType<ty
             aria-label={`Sync ${p.name ?? "this person"}`}
             onCheckedChange={(on) => (on ? void setSync(p.discordUserId, true) : setConfirmOff(p.discordUserId))}
           />
-          <Avatar size="small" src={p.avatar ?? undefined} seed={p.discordUserId} alt="" />
+          <Avatar size="small" src={p.avatar} seed={p.discordUserId} alt="" />
           <span className={`flex min-w-0 flex-1 flex-col ${p.sync ? "" : "text-gryt-muted line-through"}`}>
             <span className="flex items-center gap-1.5 truncate">
               {p.name ?? "Discord user"} <DiscordLogo size={12} color="#5865F2" aria-label="Discord" />
