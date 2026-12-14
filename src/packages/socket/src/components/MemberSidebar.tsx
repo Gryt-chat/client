@@ -239,7 +239,7 @@ const MemberItem = ({
             status={showStatusLine ? statusLabel : undefined}
             statusColor={statusColor}
             activity={member.activity || undefined}
-            activityIcon={member.richActivity?.appId && <GameIcon appId={member.richActivity.appId} name={member.richActivity.name} size={14} />}
+            activityIcon={member.richActivity?.appId && <GameIcon appId={member.richActivity.appId} name={member.richActivity.name} size={14} host={serverHost} />}
           />
         </Popover.Trigger>
         {/* Only while open: a closed popup otherwise stays in the page, unseen, waiting on an animation inside the card. */}
