@@ -38,13 +38,8 @@ export function MessageAttachment({
   const fileName = meta?.original_name;
 
   if (meta?.deleted) return <DeletedAttachment name={fileName ?? null} tile={mime.startsWith("image/")} style={mime.startsWith("image/") ? { width: 240, height: 160 } : undefined} />;
-  if (meta?.refused) {
-    return (
-      <div className="text-xs text-gryt-muted" style={{ padding: "8px 0" }}>
-        {fileName ? `${fileName} couldn't be processed, so it isn't shown.` : "This file couldn't be processed, so it isn't shown."}
-      </div>
-    );
-  }
+  // The server couldn't convert it for a preview, so it's offered as a download.
+  if (meta?.refused) return <FileCard fileId={fileId} mime={mime || null} size={meta.size ?? null} originalName={fileName ?? null} serverHost={serverHost} />;
   // Still with the server's image worker: fetching it now would just wait (GRYT-1669).
   if (meta?.processing) return <ProcessingAttachment meta={meta} />;
 
