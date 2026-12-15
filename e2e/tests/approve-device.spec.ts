@@ -70,6 +70,7 @@ test.describe("approving a linked device", () => {
     if (compared.phase !== "comparing") throw new Error("not comparing");
     const shown = await confirm.getByRole("list", { name: "Emoji to compare" }).getByRole("listitem").allTextContents();
     expect(shown).toEqual(compared.emoji.map((e) => `${e.emoji}${e.name}`));
+    fresh.match();
 
     await confirm.getByRole("button", { name: /^Approve \(\d+\)$/ }).click();
     await expect.poll(() => fresh.state.phase).toBe("joining");

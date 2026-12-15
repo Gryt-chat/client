@@ -38,6 +38,7 @@ async function link(old: Member, fresh: Member, { anyway = false } = {}) {
   const approve = old.page.getByRole("dialog", { name: "Link a new device" });
   await approve.getByLabel("Code").fill(code);
   await approve.getByRole("button", { name: "Continue" }).click();
+  await fresh.page.getByRole("dialog", { name: "Check the pictures match" }).getByRole("button", { name: "They match" }).click();
   await old.page.getByRole("dialog", { name: "Link this device?" }).getByRole("button", { name: /^Approve \(\d+\)$/ }).click();
   await expect(approve).toContainText("is linked.", { timeout: 90_000 });
   await closeDialogs(old.page);

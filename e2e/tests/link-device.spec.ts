@@ -88,6 +88,8 @@ test.describe("linking a device", () => {
     expect(state.device).toEqual({ name: "Chrome", app: "Gryt in a browser", platform: expect.any(String) });
     const shown = await compare.getByRole("list", { name: "Emoji to compare" }).getByRole("listitem").allTextContents();
     expect(shown).toEqual(state.emoji.map((e) => `${e.emoji}${e.name}`));
+    await compare.getByRole("button", { name: "They match" }).click();
+    await expect(compare).toContainText("Waiting for your other device…");
 
     approver.approve({
       seed: Uint8Array.from(await seedOf(old.page)),
