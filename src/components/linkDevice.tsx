@@ -104,7 +104,7 @@ function Linked({ state, replaces, history, close }: {
 }
 
 function Body({ state, replaces, history }: { state: NewDeviceState | null; replaces: number; history: HistoryProgress | null }) {
-  const { start, close, mismatch } = useLinkDevice();
+  const { start, close, mismatch, match } = useLinkDevice();
   const secondsLeft = useSecondsLeft(state?.phase === "comparing" ? state.deadline : null);
 
   if (!state) {
@@ -154,13 +154,15 @@ function Body({ state, replaces, history }: { state: NewDeviceState | null; repl
       return (
         <div className="flex flex-col gap-4">
           <Dialog.Description className="m-0">
-            Approve on your other device if it shows the same four.
+            If your other device shows the same four, choose They match here and Approve there.
           </Dialog.Description>
           <EmojiRow emoji={state.emoji} />
           <span className="text-xs text-gryt-muted" aria-live="off">
             {secondsLeft > 0 ? `${secondsLeft} seconds left to approve.` : "Time's up."}
           </span>
+          {state.matched && <Waiting>Waiting for your other device…</Waiting>}
           <div className="flex flex-wrap gap-2">
+            {!state.matched && <Button size="small" onClick={match}>They match</Button>}
             <Button size="small" tone="danger" onClick={mismatch}>They don&rsquo;t match</Button>
             <Button size="small" tone="neutral" onClick={close}>Cancel</Button>
           </div>

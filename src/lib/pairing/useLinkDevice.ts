@@ -66,6 +66,8 @@ export interface LinkDevice {
   start(): void;
   close(): void;
   mismatch(): void;
+  /** "They match": nothing from the other device is kept until this. */
+  match(): void;
 }
 
 const init: LinkDevice = {
@@ -81,6 +83,7 @@ const init: LinkDevice = {
   start: () => {},
   close: () => {},
   mismatch: () => {},
+  match: () => {},
 };
 
 function toServerEntries(existing: Servers | undefined, incoming: { host: string; name: string }[]): Servers {
@@ -227,6 +230,10 @@ export const useLinkDevice = singletonHook<LinkDevice>(init, () => {
     pairing.current?.mismatch().catch(() => undefined);
   }, []);
 
+  const match = useCallback(() => {
+    if (pairing.current?.state.phase === "comparing") pairing.current.match();
+  }, []);
+
   const historyLeftBehind = pairing.current?.historyLeftBehind ?? false;
-  return { isOpen, state, replaces, history, historyLeftBehind, open, startInline, stopInline, reveal, start, close, mismatch  };
+  return { isOpen, state, replaces, history, historyLeftBehind, open, startInline, stopInline, reveal, start, close, mismatch, match };
 });

@@ -100,6 +100,7 @@ async function link({ env, keycloak = memoryKeycloak(), deps = recordingDeps(), 
   const [nCompare, aConfirm] = await Promise.all([waitFor(n, ["comparing"]), waitFor(a, ["confirming"])]);
   assert.deepEqual(nCompare.emoji, aConfirm.emoji, "both sides show the same emoji");
   assert.deepEqual(aConfirm.device, { name: "Mac", app: "Gryt desktop", platform: "macOS" });
+  n.match();
   a.approve(env, env.account ? async () => "fresh-token" : undefined);
   return { n, a, deps, keycloak };
 }
