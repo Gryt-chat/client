@@ -159,8 +159,13 @@ export function Sidebar({ setShowAddServer }: SidebarProps) {
       <div className="flex flex-col gap-4 pt-2 items-center">
         {/* Above the servers, because a conversation is not one of them. The
             count is every unread direct message anywhere (GRYT-1134). */}
-        <Tooltip title="Direct messages" side="right">
+        <Tooltip title={shownHosts.length > 0 ? "Direct messages" : "Direct messages open once you've joined a server. That's where you'll meet people to talk to."} side="right">
           <div className="relative">
+            {shownHosts.length === 0 ? (
+              <span aria-label="Direct messages" className="flex h-10 w-10 items-center justify-center text-gryt-muted">
+                <PiChatsTeardropFill size={20} />
+              </span>
+            ) : (
             <IconButton
               aria-label={dmUnread > 0 ? `Direct messages, ${dmUnread} waiting` : "Direct messages"}
               aria-pressed={dmSpaceOpen}
@@ -171,6 +176,7 @@ export function Sidebar({ setShowAddServer }: SidebarProps) {
             >
               <PiChatsTeardropFill size={20} />
             </IconButton>
+            )}
             {dmUnread > 0 && (
               <span className="pointer-events-none absolute -top-1 -right-1">
                 <Badge tone="unread">{dmUnread > 99 ? "99+" : dmUnread}</Badge>

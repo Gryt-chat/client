@@ -58,8 +58,8 @@ function Owl({ pose }: { pose: OwlPose }) {
   // The left wing mirrors the drawing, so its aim is mirrored too.
   const mirroredAim = a > 0 ? 180 - a : -180 - a;
   const aim = left ? mirroredAim : a;
-  const out = Math.min(1, pose.arm * 2);
-  const turn = (Math.max(-70, Math.min(80, aim)) - ARM_ANGLE) * pose.arm + (120 - ARM_ANGLE) * (1 - pose.arm);
+  const out = Math.min(1, pose.arm / 0.15);
+  const turn = (Math.max(-100, Math.min(80, aim)) - ARM_ANGLE) * pose.arm + (120 - ARM_ANGLE) * (1 - pose.arm);
   return (
     <svg width={SIZE} height={SIZE} viewBox="0 0 1269 1269" overflow="visible">
       <defs>
@@ -105,7 +105,7 @@ function Owl({ pose }: { pose: OwlPose }) {
               <path
                 d={ARM}
                 transform={`translate(${70 * pose.shift * (left ? -1 : 1)} ${dy}) rotate(${turn} ${PIVOT.x} ${PIVOT.y})`}
-                opacity={Math.min(1, pose.arm * 3)}
+                opacity={out}
               />
             </g>
           )}
@@ -420,7 +420,7 @@ export function GuideOwl({
   const now = performance.now();
   // Held while the arm tucks away, so it never swaps to the other wing mid-retract.
   if (target) lastAim.current = (Math.atan2(target.top + target.height / 2 - y, target.left + target.width / 2 - x) * 180) / Math.PI;
-  const aim = waving ? -40 + 22 * Math.sin(now / 140) : lastAim.current;
+  const aim = waving ? -80 + 15 * Math.sin(now / 140) : lastAim.current;
   const side = !waving && home.mirrored ? "left" : "right";
   const rise = hiding ? -1 : tw.get("rise");
   const pop = hiding ? 0 : tw.get("pop");
