@@ -154,6 +154,7 @@
     "test:sealed-send": "node scripts/check-sealed-send.ts",
     "test:sealed-fallback": "node scripts/check-sealed-fallback.ts",
     "test:sealed-attachments": "node scripts/check-sealed-attachments.ts",
+    "test:sealed-sender": "node scripts/check-sealed-sender.ts",
     "test:sealed-save": "node --disable-warning=ExperimentalWarning scripts/check-sealed-save.ts",
     "test:local-archive": "node --disable-warning=ExperimentalWarning scripts/check-local-archive.ts",
     "test:discord-import": "node --disable-warning=ExperimentalWarning scripts/check-discord-import.ts",

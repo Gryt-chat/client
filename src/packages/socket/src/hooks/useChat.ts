@@ -322,40 +322,35 @@ export function useChat({
     void Promise.all(
       pending.map(async (message) => {
         try {
-          const opened = await sealing.open(message.sealed);
+          const opened = await sealing.open(message.sealed, message.sender_server_id);
           // Null is no wrapped key for us: a message from before we joined the
           // conversation. Permanent, ordinary, and not an error.
           if (!opened) {
             return { id: message.message_id, text: null, state: "locked", enriched: null } as const;
           }
 
-          /* Here rather than in the row: the key only exists once the message has
-             opened, and a fetch on render repeats on every re-render. */
-          const fileIds = message.attachments ?? [];
+          /* Here, not in the row: a fetch on render repeats every re-render.
+             A file the envelope doesn't name came from the server alone, so it isn't shown. */
+          const fileIds = (message.attachments ?? []).filter((id) => opened.attachments[id]);
           const settled = await Promise.allSettled(
-            fileIds.map(async (fileId) => {
-              const key = opened.attachments[fileId];
-              // No key means it went up in the clear, which is every attachment
-              // sent before this shipped.
-              if (!key) return null;
-
-              return openSealedAttachment({
+            fileIds.map(async (fileId) =>
+              openSealedAttachment({
                 fileId,
-                key,
+                key: opened.attachments[fileId],
                 fileUrl: () => getUploadsFileUrl(serverHost, fileId),
                 openFile: sealing.openFile,
                 keepUrl: (url) => objectUrlsRef.current.add(url),
-              });
-            }),
+              }),
+            ),
           );
 
           const enriched = fileIds.map((fileId, i) => {
             const result = settled[i];
             if (result.status === "fulfilled" && result.value) return result.value;
-            // Never sealed, or it would not open. The server's answer for a sealed
-            // file is an unnamed octet-stream: visibly broken, not absent.
+            // It would not open. The server's answer for a sealed file is an
+            // unnamed octet-stream: visibly broken, not absent.
             return (
-              message.enriched_attachments?.[i] ?? {
+              message.enriched_attachments?.find((a) => a.file_id === fileId) ?? {
                 file_id: fileId,
                 mime: null,
                 size: null,
@@ -371,7 +366,7 @@ export function useChat({
             id: message.message_id,
             text: opened.text,
             state: "open",
-            enriched: enriched.length > 0 ? enriched : null,
+            enriched,
           } as const;
         } catch {
           // A key that is there and does not open. Tampering, or the wrong
@@ -393,7 +388,9 @@ export function useChat({
             ...m,
             text: result.text,
             sealedState: result.state,
-            ...(result.enriched ? { enriched_attachments: result.enriched } : null),
+            ...(result.enriched
+              ? { enriched_attachments: result.enriched, attachments: result.enriched.map((a) => a.file_id) }
+              : null),
           };
         });
 
