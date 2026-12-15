@@ -85,6 +85,9 @@ export function ThemeSettings() {
           <label className="flex items-center gap-2 text-sm"><Radio value="gryt" />Gryt</label>
           <label className="flex items-center gap-2 text-sm"><Radio value="system" />System</label>
         </RadioGroup>
+        <p className="m-0 pt-2 text-xs text-gryt-muted">
+          Emoji from Microsoft Fluent Emoji (MIT). Flags from Twemoji, © Twitter, Inc and other contributors, CC-BY 4.0.
+        </p>
       </SettingGroup>
 
       {/* Under Theme, because it is a thing about themes rather than about
