@@ -3,6 +3,11 @@
   <h1>Gryt Client</h1>
   <p>The Gryt client, for the web and the desktop: one React app, shipped as a browser build and as an Electron app.<br />Built with TypeScript, Vite and <a href="https://github.com/Gryt-chat/ui">@gryt/ui</a>.</p>
   <p>Hosted at <strong><a href="https://app.gryt.chat">app.gryt.chat</a></strong>, or download the desktop app from <a href="https://github.com/Gryt-chat/gryt/releases/latest">Releases</a>.</p>
+  <p>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-968FF8?style=flat-square" alt="License: AGPL-3.0" /></a>
+    <a href="https://docs.gryt.chat"><img src="https://img.shields.io/badge/docs-docs.gryt.chat-968FF8?style=flat-square" alt="Docs" /></a>
+    <a href="https://ghcr.io/gryt-chat/client"><img src="https://img.shields.io/badge/docker-ghcr.io-968FF8?style=flat-square&logo=docker&logoColor=white" alt="Docker" /></a>
+  </p>
 </div>
 
 <br />
