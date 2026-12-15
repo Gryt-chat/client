@@ -146,6 +146,8 @@ async function approveOne({ env, keycloak = memoryKeycloak(), accessToken, added
   const confirming = await waitFor(a, ["confirming"]);
   assert.deepEqual(confirming.device, { name: "Pixel", app: "Gryt for Android", platform: "Android" });
   assert.equal(confirming.location, "Oslo, Norway");
+  await waitFor(n.machine, ["comparing"]);
+  n.machine.match();
   a.approve(env, accessToken);
   return { a, n, keycloak };
 }

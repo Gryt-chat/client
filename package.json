@@ -253,7 +253,7 @@
     "@dnd-kit/core": "^6.3.1",
     "@dnd-kit/sortable": "^10.0.0",
     "@dnd-kit/utilities": "^3.2.2",
-    "@gryt/core": "0.36.2",
+    "@gryt/core": "0.36.3",
     "@gryt/crypto": "0.18.1",
     "@gryt/owl": "^0.8.1",
     "@gryt/ui": "^0.57.0",
