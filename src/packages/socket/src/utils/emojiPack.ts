@@ -50,7 +50,7 @@ function subscribe(l: () => void): () => void {
   return () => listeners.delete(l);
 }
 
-/** The picture for one emoji, or null while the pack loads or when it has none, like the country flags. */
+/** The picture for one emoji, or null while the pack loads or when it has none. */
 export function emojiImageUrl(emoji: string): string | null {
   if (!pack) return null;
   const key = packKey(emoji);
