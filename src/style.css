@@ -2156,6 +2156,12 @@ body {
   color: var(--gryt-neutral-12);
 }
 
+.whats-new-sponsor {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--gryt-neutral-12);
+}
+
 /* A release with changes: its line, its security fixes in a block of their own, then
    the rest by area. One pill column runs through all of it, so the text lines up. */
 .whats-new-body {

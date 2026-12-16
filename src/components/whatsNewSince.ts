@@ -9,6 +9,8 @@ export interface Release {
   /** Slug of the blog post telling this release's story, where there is one. */
   post?: string;  /** A picture for the release, a gryt.chat URL: its own, or its post's. */
   image?: string;
+  /** Who paid for this release, shown on its own line. */
+  sponsor?: string;
 }
 
 export interface ReleasesToShow {
