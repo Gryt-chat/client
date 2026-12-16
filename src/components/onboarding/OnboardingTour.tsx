@@ -30,6 +30,8 @@ const SETTLE_MS = 650;
 /** Eyes shut and the glow up before the first thing opens. */
 const FORCE_MS = 500;
 const TARGET_POLL_MS = 60;
+/** Each of a step's `points` gets this long. Reading time, so reduced motion keeps it. */
+const POINT_MS = 1200;
 
 /** A click and nothing else: Base UI opens a menu on pointerdown, so a pointer pair plus a click shuts it again. */
 function pressControl(target: string): void {
@@ -117,6 +119,7 @@ export function OnboardingTour({
   const [focusShown, setFocusShown] = useState(false);
   /** Lags the real step so the old line doesn't swap while its bubble fades out. */
   const [shownStep, setShownStep] = useState(step);
+  const [pointing, setPointing] = useState<{ id: string; rect: Rect; line: string } | null>(null);
 
   const stepEnteredAt = useRef(0);
   /** The skip clock starts once the step has acted, not while the owl is still flying. */
@@ -154,6 +157,7 @@ export function OnboardingTour({
       setRect(null);
       setShownStep(step);
 
+      step.before?.(controlsRef.current);
       // What opens without a click, Gryt opens with the force, as in the film.
       const force = Boolean(step.via?.length || step.enter);
       if (force) {
@@ -164,7 +168,9 @@ export function OnboardingTour({
 
       // The owl stays put while the route is pressed, and flies once to where the step ends.
       const route = step.viaIfHidden && readRect(step.target) ? [] : step.via ?? [];
-      for (const anchor of route) {
+      for (const [i, anchor] of route.entries()) {
+        // The previous step can leave a menu open, and pressing its trigger again would shut it.
+        if (route[i + 1] && readRect(route[i + 1])) continue;
         if (!readRect(anchor)) {
           console.warn(`[tour] no control for "${anchor}" — skipping this hop`);
           continue;
@@ -182,6 +188,17 @@ export function OnboardingTour({
       await sleep(pause(SETTLE_MS));
       if (cancelled) return;
       setFocusing(false);
+      for (const point of step.points ?? []) {
+        const at = await waitForRect(point.target, 600);
+        if (cancelled) return;
+        if (!at) continue;
+        setPointing({ id: `${step.id}-${point.target}`, rect: at, line: point.line });
+        setHop(at);
+        await sleep(POINT_MS);
+        if (cancelled) return;
+      }
+      setPointing(null);
+      stepEnteredAt.current = Date.now();
       const destination = await waitForRect(step.target, TARGET_WAIT_MS);
       if (cancelled) return;
       if (destination) {
@@ -197,6 +214,7 @@ export function OnboardingTour({
       cancelled = true;
       walking.current = false;
       setFocusing(false);
+      setPointing(null);
     };
   }, [step, reduceMotion]);
 
@@ -298,12 +316,14 @@ export function OnboardingTour({
   const lit = focusShown && !bye ? rect : null;
   const stepLine = lit && { id: shownStep.id, title: shownStep.title, body: shownStep.body };
   let said = waving ? { id: "hello", title: hello } : stepLine;
+  if (pointing && !bye) said = { id: pointing.id, title: pointing.line };
   if (bye) said = { id: "bye", title: byeLine };
-  const cut = lit && {
-    top: lit.top - HALO,
-    left: lit.left - HALO,
-    width: lit.width + HALO * 2,
-    height: lit.height + HALO * 2
+  const spot = lit ?? (bye ? null : pointing?.rect);
+  const cut = spot && {
+    top: spot.top - HALO,
+    left: spot.left - HALO,
+    width: spot.width + HALO * 2,
+    height: spot.height + HALO * 2
   };
 
   // Portaled to body: the app renders inside `.radix-themes`, a stacking context no z-index here would beat.
