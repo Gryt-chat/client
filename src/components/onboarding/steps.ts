@@ -34,6 +34,10 @@ export interface TourStep {
   via?: string[];
   /** Press `via` only when the target isn't on screen already. */
   viaIfHidden?: boolean;
+  /** Run before `via`, so the route starts from the same place on a Back. */
+  before?: (app: TourControls) => void;
+  /** Controls the owl points at in turn, a short line each, before it settles on the target. */
+  points?: { target: string; line: string }[];
 }
 
 /**
@@ -43,15 +47,20 @@ export interface TourStep {
 export const tourSteps: TourStep[] = [
   {
     id: "menu",
-    target: "profile",
+    target: "profile-menu",
     title: "Everything about you is here",
-    body: "Your profile, your settings, and signing in when you want to, all from this menu.",
-    // Closes anything a re-run of the tour left open, so step one always starts
-    // from the same place.
-    enter: (app) => {
+    body: "Your profile, your settings, and signing in when you want to. If something breaks or you have an idea, you can tell us from here too.",
+    before: (app) => {
       app.closeSettings();
       app.setShowAddServer(false);
     },
+    via: ["profile"],
+    points: [
+      { target: "menu-settings", line: "Your settings" },
+      { target: "menu-feedback", line: "Ideas and feedback go here" },
+      { target: "menu-bug", line: "Report anything that breaks" },
+      { target: "menu-sign-in", line: "Sign in whenever you want" },
+    ],
   },
   {
     id: "profile",

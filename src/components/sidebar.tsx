@@ -313,7 +313,7 @@ export function Sidebar({ setShowAddServer }: SidebarProps) {
           </Menu.Trigger>
           <Menu.Portal>
             <Menu.Positioner>
-              <Menu.Popup>
+              <Menu.Popup data-tour="profile-menu">
             <Menu.Item
               data-tour="menu-settings"
               onClick={() => setShowSettings(true)}
@@ -324,7 +324,7 @@ export function Sidebar({ setShowAddServer }: SidebarProps) {
               </div>
             </Menu.Item>
             <Menu.Separator />
-            <Menu.Item onClick={() => openReport("feedback")}>
+            <Menu.Item data-tour="menu-feedback" onClick={() => openReport("feedback")}>
               <div className="flex items-center gap-1">
                 <PiChatTeardropDotsFill size={14} />
                 Give feedback
@@ -335,7 +335,7 @@ export function Sidebar({ setShowAddServer }: SidebarProps) {
                 with a different label — but "Give feedback" is a suggestion box
                 and this is for when something is broken, and somebody who has
                 just lost a call should not have to decide which box that is. */}
-            <Menu.Item onClick={() => openReport("bug")}>
+            <Menu.Item data-tour="menu-bug" onClick={() => openReport("bug")}>
               <div className="flex items-center gap-1">
                 <PiBugFill size={14} />
                 Report a bug
@@ -365,7 +365,7 @@ export function Sidebar({ setShowAddServer }: SidebarProps) {
                     </Menu.Item>
                   </>
                 ) : (
-                  <Menu.Item onClick={login}>
+                  <Menu.Item data-tour="menu-sign-in" onClick={login}>
                     <div className="flex items-center gap-1">
                       <PiSignInFill size={14} />
                       Sign in
