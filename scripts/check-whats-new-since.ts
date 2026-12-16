@@ -176,7 +176,7 @@ assert.deepEqual(versions(releasesToShow(APP.slice(1), "1.11.8", "1.11.11", fals
   assert.match(dialog, /<h3 className="whats-new-version">\s*\{release\.version\} · \{readableDate\(release\.date\)\}/, `${DIALOG} releases have no heading`);
   assert.match(
     dialog,
-    /<ReleaseBody line=\{release\.line\} changes=\{release\.changes\} post=\{release\.post\} heading="h4" \/>/,
+    /<ReleaseBody line=\{release\.line\} changes=\{release\.changes\} post=\{release\.post\} sponsor=\{release\.sponsor\} heading="h4" \/>/,
     `${DIALOG} does not group each release in a range on its own, a level under its version`,
   );
   assert.match(dialog, /What&rsquo;s new since \{since\}/, `${DIALOG} does not say it covers several releases`);

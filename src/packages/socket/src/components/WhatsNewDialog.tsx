@@ -48,6 +48,7 @@ export interface WhatsNewRelease {
   /** Slug of the blog post telling this release's story, where there is one. */
   post?: string;  /** A picture for the release, a gryt.chat URL: its own, or its post's. */
   image?: string;
+  sponsor?: string;
 }
 
 /**
@@ -245,21 +246,31 @@ function ReleaseBody({
   line,
   changes,
   post,
+  sponsor,
   heading = "h3",
 }: {
   line: string;
   changes?: WhatsNewChange[];
   post?: string;
+  sponsor?: string;
   heading?: "h3" | "h4";
 }) {
+  const thanks = sponsor && (
+    <p className="whats-new-sponsor">
+      Thanks to <strong>{sponsor}</strong> for sponsoring this release.
+    </p>
+  );
   /* Releases before 1.10 carry a line and no kinds, so there is nothing to
      label. Their one sentence is shown as it is written. */
   if (!changes?.length) {
     return (
-      <p className="whats-new-plain">
-        {line}
-        <PostLink post={post} />
-      </p>
+      <>
+        <p className="whats-new-plain">
+          {line}
+          <PostLink post={post} />
+        </p>
+        {thanks}
+      </>
     );
   }
 
@@ -275,6 +286,7 @@ function ReleaseBody({
           <PostLink post={post} />
         </p>
       )}
+      {thanks}
       {security.length > 0 && (
         <AreaBlock
           changes={security}
@@ -359,7 +371,7 @@ function ReleaseList({ releases }: { releases: WhatsNewRelease[] }) {
           <h3 className="whats-new-version">
             {release.version} · {readableDate(release.date)}
           </h3>
-          <ReleaseBody line={release.line} changes={release.changes} post={release.post} heading="h4" />
+          <ReleaseBody line={release.line} changes={release.changes} post={release.post} sponsor={release.sponsor} heading="h4" />
         </section>
       ))}
     </div>
@@ -448,7 +460,7 @@ export function WhatsNewDialog({
                 {several ? (
                   <ReleaseList releases={releases} />
                 ) : (
-                  <ReleaseBody line={newest.line} changes={newest.changes} post={newest.post} />
+                  <ReleaseBody line={newest.line} changes={newest.changes} post={newest.post} sponsor={newest.sponsor} />
                 )}
               </>
             )}

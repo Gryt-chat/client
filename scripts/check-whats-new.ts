@@ -642,6 +642,21 @@ const SPREAD = {
   );
 }
 
+// A sponsor is thanked on its own line, right under the release's line and above security.
+{
+  const html = renderToStaticMarkup(
+    createElement(ReleaseBody, {
+      line: "Only this.",
+      sponsor: "Tom",
+      changes: [at("self-hosting", "security", "Registration is local")],
+    }),
+  );
+  assert.match(html, /Only this\.<\/p><p class="whats-new-sponsor">Thanks to <strong>Tom<\/strong> for sponsoring this release\.<\/p>/);
+  assert.ok(html.indexOf("whats-new-sponsor") < html.indexOf("whats-new-security"), "the thanks sits above security");
+  const plain = renderToStaticMarkup(createElement(ReleaseBody, { line: "Old.", sponsor: "Tom" }));
+  assert.match(plain, /whats-new-sponsor/, "a release without kinds still thanks its sponsor");
+}
+
 // One area keeps its heading (GRYT-2029); only a feed with no areas at all goes without one.
 for (const [changes, heading] of [
   [SEVERAL_FIXES.changes.map((change) => ({ ...change, area: "settings" })), ["h3 Settings & app"]],
