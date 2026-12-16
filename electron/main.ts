@@ -2262,7 +2262,7 @@ function createMainWindow(): BrowserWindow {
   );
 
   if (!startHiddenOnLaunch) {
-    setTimeout(() => {
+    const fallback = setTimeout(() => {
       if (
         mainWindow &&
         !mainWindow.isVisible()
@@ -2270,6 +2270,8 @@ function createMainWindow(): BrowserWindow {
         showMain();
       }
     }, 20_000);
+    // Once shown, a hidden window was closed to the tray, so leave it there.
+    mainWindow.once("show", () => clearTimeout(fallback));
   }
 
   mainWindow.webContents.on(
