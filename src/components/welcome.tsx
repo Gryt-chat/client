@@ -69,7 +69,7 @@ export function Welcome() {
               <p className="mt-2.5">
                 It&rsquo;s just me keeping it running, so some things are still
                 a bit rough around the edges. If something breaks, please tell
-                me. There&rsquo;s a Give feedback button in settings.
+                me. There&rsquo;s a Give feedback button in your profile menu.
               </p>
               <p className="mt-2.5">
                 If you&rsquo;re ready, I&rsquo;d be happy to show you around.
