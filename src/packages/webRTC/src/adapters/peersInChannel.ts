@@ -10,9 +10,12 @@ export function peersInChannel(clients: Record<string, Client>, channelId: strin
   return out;
 }
 
-/** Which sound a change in the channel's people calls for. An arrival wins when both happen at once. */
-export function peerChange(before: Set<string>, after: Set<string>): "join" | "leave" | null {
-  if ([...after].some((p) => !before.has(p))) return "join";
-  if ([...before].some((p) => !after.has(p))) return "leave";
-  return null;
+/** Who arrived and who left. Someone back while their leave is still `pending` is `back`, not an arrival. */
+export function peerMoves(before: Set<string>, after: Set<string>, pending: ReadonlySet<string>) {
+  const arrived = [...after].filter((p) => !before.has(p));
+  return {
+    joined: arrived.filter((p) => !pending.has(p)),
+    back: arrived.filter((p) => pending.has(p)),
+    left: [...before].filter((p) => !after.has(p)),
+  };
 }
