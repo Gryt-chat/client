@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 
-import { freshAccessToken, useAccount } from "@/common";
+import { getValidIdentityToken, useAccount } from "@/common";
 
 import { fetchServerInfo, useServerJoin } from "../packages/settings/src/hooks/useServerJoin";
 import { useServerManagement } from "../packages/socket/src/hooks/useServerManagement";
@@ -46,7 +46,7 @@ export function useCloudServerSync() {
     };
     const sync = async () => {
       const { servers, join } = latest.current;
-      const token = await freshAccessToken().catch(() => null);
+      const token = await getValidIdentityToken().catch(() => null);
       if (!token) return;
       const r = await fetch(`${CLOUD_CONSOLE_URL}/api/app/servers`, { headers: { authorization: `Bearer ${token}` } }).catch(() => null);
       const hosts = ((await r?.json().catch(() => null)) as { servers?: string[] } | null)?.servers;
