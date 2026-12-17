@@ -2,7 +2,7 @@
 
 import assert from "node:assert/strict";
 
-const { peersInChannel, peerMoves } = await import("../src/packages/webRTC/src/adapters/peersInChannel.ts");
+const { peersInChannel, peerMoves, leaveReason } = await import("../src/packages/webRTC/src/adapters/peersInChannel.ts");
 
 const clients = {
   me: { hasJoinedChannel: true, voiceChannelId: "c1", serverUserId: "u-me" },
@@ -20,4 +20,7 @@ assert.deepEqual(peerMoves(s("a"), s("a", "b"), none), { joined: ["b"], back: []
 assert.deepEqual(peerMoves(s("a", "b"), s("a"), none), { joined: [], back: [], left: ["b"] });
 assert.deepEqual(peerMoves(s("a"), s("a"), none), { joined: [], back: [], left: [] });
 assert.deepEqual(peerMoves(s("a"), s("a", "b"), s("b")), { joined: [], back: ["b"], left: [] }, "a quick reconnect should not sound like an arrival");
+assert.match(leaveReason(clients, "gone", "c1"), /dropped/);
+assert.equal(leaveReason(clients, "u-c", "c1"), "left voice");
+assert.equal(leaveReason(clients, "u-b", "c1"), "moved to another channel");
 console.log("peer voice sounds: ok");
