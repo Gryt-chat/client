@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import { freshAccessToken, useAccount } from "@/common";
+import { getValidIdentityToken, useAccount } from "@/common";
 
 import { CLOUD_CONSOLE_URL } from "./cloud";
 
@@ -23,7 +23,7 @@ export function useCloudUsage(host: string | undefined, active: boolean) {
     if (!isSignedIn || !host || !active) return;
     let live = true;
     void (async () => {
-      const token = await freshAccessToken().catch(() => null);
+      const token = await getValidIdentityToken().catch(() => null);
       if (!token) return;
       const r = await fetch(`${CLOUD_CONSOLE_URL}/api/app/servers/${encodeURIComponent(host)}/usage`, { headers: { authorization: `Bearer ${token}` } }).catch(() => null);
       const u = r?.ok ? ((await r.json().catch(() => null)) as CloudUsage | null) : null;
