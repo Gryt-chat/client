@@ -1088,8 +1088,11 @@ function applyStartWithWindowsSetting(enabled: boolean) {
   if (!canOpenAtLogin) return;
 
   try {
+    // Electron 40 writes the Run value's path unquoted, and "Gryt Chat.exe" has a space in it.
     app.setLoginItemSettings(
-      process.platform === "win32" ? { openAtLogin: enabled, args: [AUTO_START_ARG] } : { openAtLogin: enabled },
+      process.platform === "win32"
+        ? { openAtLogin: enabled, path: `"${process.execPath}"`, args: [AUTO_START_ARG] }
+        : { openAtLogin: enabled },
     );
   } catch {
     // Best-effort: some environments (portable/dev) may not support this.
