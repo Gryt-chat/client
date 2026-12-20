@@ -84,6 +84,7 @@
     "test:mention-tokens": "node --disable-warning=ExperimentalWarning scripts/check-mention-tokens.ts",
     "test:edit-mentions": "node --disable-warning=ExperimentalWarning scripts/check-edit-mentions.ts",
     "test:hotkeys": "node scripts/check-hotkeys.ts",
+    "test:macos-window-audio": "node scripts/check-macos-window-audio.ts",
     "test:screen-audio": "node scripts/check-screen-audio.ts",
     "test:audio-mixer": "node scripts/check-audio-mixer.ts",
     "test:capture-set": "node scripts/check-capture-set.ts",

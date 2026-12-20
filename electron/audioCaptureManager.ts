@@ -1,6 +1,6 @@
 /**
  * Manages the native subprocesses that capture audio for a screen share. One
- * process per capture, summed here; choosing applications is Windows only.
+ * process per capture, summed here; window audio follows the owning application.
  */
 
 import { type ChildProcess, execFileSync, spawn } from "child_process";
@@ -80,7 +80,7 @@ function getNativeBinaryPath(): string | null {
 
 /**
  * Resolve an Electron desktopCapturer window source ID to a process ID.
- * Source IDs look like "window:<HWND>:0".
+ * Source IDs look like "window:<HWND or CGWindowID>:0".
  */
 function resolveWindowPid(sourceId: string): number | null {
   const binaryPath = getNativeBinaryPath();
@@ -116,7 +116,7 @@ export function isNativeAudioCaptureAvailable(): boolean {
 
 /**
  * Whether audio can be taken from named applications rather than from the
- * machine. Windows only: the macOS helper takes a PID argument and ignores it.
+ * machine. The separate application mixer UI remains Windows-only.
  */
 export function supportsPerApplicationAudio(): boolean {
   return process.platform === "win32" && isNativeAudioCaptureAvailable();
@@ -317,6 +317,7 @@ export function startNativeAudioCapture(
     // Never everything-but-Gryt for one window: that would send audio the sharer didn't pick.
     if (!windowPid) {
       sendDiag(`could not resolve PID for ${sourceId}, not capturing its sound`);
+      if (process.platform === "darwin") reportProblem(window, sourceId, "failed");
       return false;
     }
     mode = "include";

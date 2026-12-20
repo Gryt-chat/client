@@ -10,8 +10,11 @@ import { shareSoundHint } from "../src/lib/screenShareAudio.ts";
 // Windows captures per process, so only a window share can promise the narrow capture.
 assert.match(shareSoundHint("win32", false), /only ever comes from the windows you pick/);
 
-// A whole screen on Windows, and macOS and Linux for anything, take every sound but Gryt's.
-for (const hint of [shareSoundHint("win32", true), shareSoundHint("darwin", false), shareSoundHint("linux", false)]) {
+// macOS app audio includes other tabs, even when only one window is visible.
+assert.match(shareSoundHint("darwin", false), /other tabs and windows/);
+assert.doesNotMatch(shareSoundHint("darwin", false), /everything playing/);
+
+for (const hint of [shareSoundHint("win32", true), shareSoundHint("darwin", true), shareSoundHint("linux", false)]) {
   assert.match(hint, /except Gryt/);
   assert.doesNotMatch(hint, /only ever comes from the windows/);
 }
