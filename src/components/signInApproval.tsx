@@ -234,7 +234,7 @@ export function SignInApproval() {
               <div className="flex flex-col gap-1.5">
                 <Dialog.Title>Your account has a new key</Dialog.Title>
                 <Dialog.Description className="m-0 text-sm text-gryt-muted">
-              On {newKeyDay ? new Date(newKeyDay).toLocaleDateString(undefined, { day: "numeric", month: "short" }) : ""} your account
+              On {newKeyDay ? new Date(newKeyDay).toLocaleDateString(undefined, { day: "numeric", month: "short", timeZone: "UTC" }) : ""} your account
               got a key none of your devices made. If you didn&rsquo;t reset your account, change your password.
                 </Dialog.Description>
               </div>
