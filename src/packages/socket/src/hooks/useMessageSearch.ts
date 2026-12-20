@@ -90,7 +90,8 @@ export function useMessageSearch(socketConnection: Socket | null, query: string,
     const requestId = `${kind}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     latest.current[kind] = requestId;
     appending.current[kind] = !!before;
-    socket.emit("chat:search", { ...payload.current, kind, before, limit: PAGE, requestId });
+    // The server reads one `before` for both the date chip and the page cursor.
+    socket.emit("chat:search", { ...payload.current, kind, ...(before ? { before } : {}), limit: PAGE, requestId });
     window.setTimeout(() => {
       if (latest.current[kind] !== requestId) return;
       latest.current[kind] = "";
