@@ -77,7 +77,9 @@ export async function stopLeftoverChildren(
   }
   const keep: string[] = [];
   for (const line of text.split("\n")) {
-    const [app, child, name] = line.split(" ");
+    // The name is the rest of the line: "Gryt Chat" and "Gryt Chat Helper" have spaces.
+    const [app, child, ...rest] = line.split(" ");
+    const name = rest.join(" ");
     const appPid = Number(app);
     const childPid = Number(child);
     if (!appPid || !childPid || !name) continue;

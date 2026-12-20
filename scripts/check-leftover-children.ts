@@ -4,7 +4,7 @@
 
 import assert from "node:assert/strict";
 import { type ChildProcess, spawn } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, extname, join } from "node:path";
 
@@ -15,8 +15,8 @@ const file = join(scratch, "children.pids");
 const started: ChildProcess[] = [];
 const node = basename(process.execPath, extname(process.execPath));
 
-function sleeper(): ChildProcess & { pid: number } {
-  const child = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { stdio: "ignore" });
+function sleeper(exe = process.execPath): ChildProcess & { pid: number } {
+  const child = spawn(exe, ["-e", "setInterval(() => {}, 1000)"], { stdio: "ignore" });
   started.push(child);
   assert.ok(child.pid, "could not start a node process");
   return child as ChildProcess & { pid: number };
@@ -44,6 +44,10 @@ try {
   const kept = sleeper();
   const renamed = sleeper();
   const own = sleeper();
+  // Named like the app's own exe and helper on Windows and macOS, which have a space in them.
+  const spaced = join(scratch, `Gryt Node${extname(process.execPath)}`);
+  copyFileSync(process.execPath, spaced);
+  const helper = sleeper(spaced);
   await new Promise((resolve) => setTimeout(resolve, 300));
 
   writeFileSync(
@@ -53,6 +57,7 @@ try {
       `${app.pid} ${kept.pid} ${node}`,
       `${gone} ${renamed.pid} gryt-sfu`,
       `${gone} ${own.pid} ${node}`,
+      `${gone} ${helper.pid} Gryt Node`,
       "not a line",
       "",
     ].join("\n"),
@@ -65,6 +70,7 @@ try {
   assert.equal(alive(kept.pid), true, "a child of an app still running was stopped");
   assert.equal(alive(renamed.pid), true, "a pid now held by a process with another name was stopped");
   assert.equal(alive(own.pid), true, "one of this app's own processes was stopped");
+  assert.equal(alive(helper.pid), false, "a leftover whose name has a space keeps running");
   assert.equal(readFileSync(file, "utf8"), `${app.pid} ${kept.pid} ${node}\n`, "only the running app's line stays");
 
   rememberChild(file, 4242, "gryt-server");
