@@ -911,13 +911,17 @@ export async function importLocalIdentities(raw: string): Promise<string[]> {
 
   const db = await openDB();
   const restored: string[] = [];
+  let seedRestored = false;
 
   try {
     // The seed first, so every server the file did not list is derivable the
     // moment this returns rather than only after the next join.
     if (seed) {
       const bytes = base64UrlDecode(seed);
-      if (bytes.length === SEED_BYTES) await writeSeed(db, bytes);
+      if (bytes.length === SEED_BYTES) {
+        await writeSeed(db, bytes);
+        seedRestored = true;
+      }
     }
 
     for (const entry of identities) {
@@ -925,6 +929,11 @@ export async function importLocalIdentities(raw: string): Promise<string[]> {
     }
   } finally {
     db.close();
+  }
+
+  // A seed alone is a whole identity. With neither, nothing was written, so nothing else changes either.
+  if (restored.length === 0 && !seedRestored) {
+    throw new Error("That backup contained no identities.");
   }
 
   // Everything, not just the entries written: a stale key here is signing as the
@@ -939,9 +948,6 @@ export async function importLocalIdentities(raw: string): Promise<string[]> {
   // history learns them too. The 24-word phrase brings nothing here (GRYT-285).
   rememberGuestScopes(identities.map((e) => e.scope));
 
-  if (restored.length === 0) {
-    throw new Error("That backup contained no identities.");
-  }
   return restored;
 }
 

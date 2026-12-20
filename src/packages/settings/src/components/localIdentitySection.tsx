@@ -88,10 +88,8 @@ export function LocalIdentitySection() {
       const restored = await importLocalIdentities(text);
       clearRemovedEverywhere();
       refresh();
-      toast.success(
-        `Restored ${restored.length} identit${restored.length === 1 ? "y" : "ies"}. Reloading…`,
-        { duration: 4000 },
-      );
+      const what = restored.length === 0 ? "your identity" : `${restored.length} identit${restored.length === 1 ? "y" : "ies"}`;
+      toast.success(`Restored ${what}. Reloading…`, { duration: 4000 });
       // Reloaded rather than carried on with: anything holding a key keeps
       // signing as whoever it was, which looks like the restore not working.
       setTimeout(() => window.location.reload(), 1500);
