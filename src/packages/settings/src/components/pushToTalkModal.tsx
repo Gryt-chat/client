@@ -68,8 +68,8 @@ export function PushToTalkModal() {
         </Dialog.Description>
 
         <div className="flex flex-col gap-4 items-center py-4">
-          <Chip tone="neutral"
-            color={captured ? "green" : "blue"}
+          <Chip
+            tone={captured ? "success" : "secondary"}
             style={{ fontFamily: "var(--code-font-family)", minWidth: "120px", textAlign: "center", padding: "8px 16px", fontSize: 16 }}
           >
             {captured ? formatCombo(captured) : "Press a key or button..."}

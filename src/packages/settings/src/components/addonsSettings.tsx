@@ -138,16 +138,14 @@ function AddonCard({
         <div className="flex justify-between items-start">
           <div className="flex flex-col gap-1" style={{ minWidth: 0, flex: 1 }}>
             <div className="flex items-center gap-2 flex-wrap">
-              <Chip tone="neutral"
-                color={isTheme ? "purple" : "blue"}
-              >
+              <Chip tone={isTheme ? "primary" : "secondary"}>
                 {isTheme ? "Theme" : "Plugin"}
               </Chip>
               <span className="text-xs text-gryt-muted">
                 v{addon.version}
               </span>
               {update && (
-                <Chip tone="neutral" color="green">
+                <Chip tone="success">
                   v{update.latest} available
                 </Chip>
               )}

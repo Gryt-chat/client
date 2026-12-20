@@ -11,11 +11,11 @@ const SOURCE_LABEL: Record<EmbeddedLogSource, string> = {
   worker: "Media worker",
 };
 
-const LEVEL_COLOR = {
-  error: "red",
-  warn: "amber",
-  info: "gray",
-  debug: "blue",
+const LEVEL_TONE = {
+  error: "danger",
+  warn: "warning",
+  info: "neutral",
+  debug: "secondary",
 } as const;
 
 /** Everything at or above the chosen level, so "warn" still shows errors. */
@@ -130,8 +130,8 @@ export function EmbeddedServerLogs({ serverId }: { serverId: string }) {
         ) : (
           visible.map((l, i) => (
             <div className="flex gap-2 items-start" key={`${l.at}-${i}`}>
-              <Chip tone="neutral"
-                color={LEVEL_COLOR[l.level]}
+              <Chip
+                tone={LEVEL_TONE[l.level]}
                 style={{ flexShrink: 0, minWidth: 62, justifyContent: "center" }}
               >
                 {SOURCE_LABEL[l.source]}

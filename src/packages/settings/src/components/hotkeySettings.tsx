@@ -63,8 +63,8 @@ function HotkeyCapture({
   return (
     <SettingGroup title={label} description={description}>
       <div className="flex items-center justify-between gap-2">
-        <Chip tone="neutral"
-          color={listening ? "blue" : undefined}
+        <Chip
+          tone={listening ? "secondary" : "neutral"}
           style={{ fontFamily: "var(--code-font-family)", minWidth: "80px", textAlign: "center" }}
         >
           {listening ? "Press a key or button..." : formatCombo(value)}
