@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { getValidIdentityToken, useAccount } from "@/common";
 
 import { CLOUD_CONSOLE_URL } from "./cloud";
+import { isCloudHost } from "./cloudStatus";
 
 export type CloudUsage = {
   plan: { id: string; name: string };
@@ -20,7 +21,7 @@ export function useCloudUsage(host: string | undefined, active: boolean) {
   const [usage, setUsage] = useState<CloudUsage | null>(null);
   useEffect(() => {
     setUsage(null);
-    if (!isSignedIn || !host || !active) return;
+    if (!isSignedIn || !host || !active || !isCloudHost(host)) return;
     let live = true;
     void (async () => {
       const token = await getValidIdentityToken().catch(() => null);
