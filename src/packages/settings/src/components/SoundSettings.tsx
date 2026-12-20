@@ -16,6 +16,8 @@ interface SoundSettingsProps {
   defaultVolume: number;
   customSoundFile: string | null;
   onCustomSoundFileChange: (file: string | null) => void;
+  /** Called instead when a preset is picked from the list. */
+  onPresetPick?: (preset: string | null) => void;
   defaultSoundSrc: string;
   /** Built-in sounds to pick from (GRYT-2010). The first is the default. */
   presets?: readonly SoundPreset[];
@@ -38,6 +40,7 @@ export function SoundSettings({
   defaultVolume,
   customSoundFile,
   onCustomSoundFileChange,
+  onPresetPick = onCustomSoundFileChange,
   defaultSoundSrc,
   presets,
   loopPreview = false,
@@ -237,7 +240,7 @@ export function SoundSettings({
                       const id = String(v);
                       if (id === "custom") return;
                       const next = id === presets[0].id ? null : presetValue(id);
-                      onCustomSoundFileChange(next);
+                      onPresetPick(next);
                       // Picking one plays it, so the list can be listened through.
                       playPreviewSound(resolveSound(next, presets), volume);
                     }}

@@ -1,6 +1,7 @@
 import { Divider } from "@gryt/ui";
 import { useState } from "react";
 
+import { rowAfterPick } from "@/lib/soundPresetValue";
 import { CONNECT_SOUNDS, DISCONNECT_SOUNDS } from "@/lib/voiceSounds";
 import { useSettings } from "@/settings";
 
@@ -95,6 +96,10 @@ export function VoiceSettings() {
           defaultVolume={60}
           customSoundFile={customConnectSoundFile}
           onCustomSoundFileChange={setCustomConnectSoundFile}
+          onPresetPick={(v) => {
+            setCustomConnectSoundFile(v);
+            setCustomDisconnectSoundFile(rowAfterPick(customDisconnectSoundFile, v));
+          }}
           defaultSoundSrc={CONNECT_SOUNDS[0].src}
           presets={CONNECT_SOUNDS}
           showAlert={showAlert}
@@ -109,6 +114,10 @@ export function VoiceSettings() {
           defaultVolume={60}
           customSoundFile={customDisconnectSoundFile}
           onCustomSoundFileChange={setCustomDisconnectSoundFile}
+          onPresetPick={(v) => {
+            setCustomDisconnectSoundFile(v);
+            setCustomConnectSoundFile(rowAfterPick(customConnectSoundFile, v));
+          }}
           defaultSoundSrc={DISCONNECT_SOUNDS[0].src}
           presets={DISCONNECT_SOUNDS}
           showAlert={showAlert}
