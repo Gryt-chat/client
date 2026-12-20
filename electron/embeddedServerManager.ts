@@ -3,7 +3,7 @@ import { app, type BrowserWindow } from "electron";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, statSync } from "fs";
 import { chmod, cp, mkdir, rename, rm, writeFile } from "fs/promises";
 import { createServer } from "net";
-import { dirname, join } from "path";
+import { basename, dirname, extname, join } from "path";
 import { extract } from "tar";
 
 import { pruneEmbeddedRuntimes } from "./embeddedRuntimeCleanup";
@@ -28,6 +28,7 @@ import {
 } from "./embeddedServerConfig";
 import { CRASH_START, exitDetail } from "./exitDetail";
 import { loadGlobalStore, setGlobalValue } from "./globalStore";
+import { forgetMyChildren, rememberChild, stopLeftoverChildren } from "./leftoverChildren";
 import { runMediaJob } from "./mediaSandbox";
 import { parseMediaRequest } from "./mediaSandboxFormat";
 
@@ -526,6 +527,11 @@ function sfuUsers(): number {
   return n;
 }
 
+const exeName = (path: string) => basename(path, extname(path));
+// On macOS, fork runs the Helper binary, not the app's own.
+const FORK_NAME = exeName((process as { helperExecPath?: string }).helperExecPath ?? process.execPath);
+const childrenFile = () => join(app.getPath("userData"), "embedded-children.pids");
+
 function spawnSfu(config: EmbeddedServerConfig): ChildProcess | null {
   const binary = getSfuBinaryPath();
   if (!binary) return null;
@@ -552,6 +558,7 @@ function spawnSfu(config: EmbeddedServerConfig): ChildProcess | null {
     },
     stdio: ["ignore", "pipe", "pipe"],
   });
+  rememberChild(childrenFile(), proc.pid, exeName(binary));
 
   const onOutput = (data: Buffer) => {
     const msg = data.toString().trim();
@@ -651,6 +658,7 @@ function spawnServer(
     cwd: getServerDir(id),
     silent: true,
   });
+  rememberChild(childrenFile(), proc.pid, FORK_NAME);
 
   proc.stdout?.on("data", (data: Buffer) => {
     const msg = data.toString().trim();
@@ -747,6 +755,7 @@ function spawnWorker(
     cwd: getServerDir(id),
     silent: true,
   });
+  rememberChild(childrenFile(), proc.pid, FORK_NAME);
 
   proc.on("message", (message) => {
     const request = parseMediaRequest(message);
@@ -1068,6 +1077,9 @@ export function setAutoStart(id: string, enabled: boolean): void {
 export async function autoStartIfNeeded(window: BrowserWindow): Promise<void> {
   if (!isEmbeddedServerAvailable()) return;
 
+  const own = new Set(app.getAppMetrics().map((m) => m.pid));
+  await stopLeftoverChildren(childrenFile(), exeName(process.execPath), own, log);
+
   const wanted = autoStartIds().filter((id) => listServerIds().includes(id));
   if (wanted.length === 0) return;
 
@@ -1083,4 +1095,5 @@ export async function autoStartIfNeeded(window: BrowserWindow): Promise<void> {
 
 export function cleanupOnQuit(): void {
   stopAllServers();
+  forgetMyChildren(childrenFile());
 }

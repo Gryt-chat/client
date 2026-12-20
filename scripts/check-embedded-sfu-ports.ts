@@ -13,7 +13,7 @@ import * as fs from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
 import { createServer, type Server } from "node:net";
 import { networkInterfaces, tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { CRASH_START, exitDetail } from "../electron/exitDetail.ts";
@@ -204,7 +204,8 @@ function loadManager(app: App, { onSpawn = () => {} }: { onSpawn?: (proc: FakeSf
     "fork", "spawn", "app", "existsSync", "readFileSync", "chmod", "cp", "mkdir", "rename",
     "rm", "writeFile", "createServer", "join", "extract", "loadGlobalStore", "setGlobalValue",
     "setTimeout", "clearTimeout", "process", "console",
-    "appendFileSync", "mkdirSync", "renameSync", "statSync", "dirname", "CRASH_START", "exitDetail", ...CONFIG_EXPORTS,
+    "appendFileSync", "mkdirSync", "renameSync", "statSync", "dirname", "CRASH_START", "exitDetail",
+    "basename", "extname", "rememberChild", "forgetMyChildren", "stopLeftoverChildren", ...CONFIG_EXPORTS,
     moduleBody(MANAGER, ["createAndStartServer", "startExistingServer", "stopAllServers", "getEmbeddedServerState"]),
   )(
     fork, spawn, app, fs.existsSync, fs.readFileSync, null, null, null, null,
@@ -218,6 +219,7 @@ function loadManager(app: App, { onSpawn = () => {} }: { onSpawn?: (proc: FakeSf
     },
     quiet,
     fs.appendFileSync, fs.mkdirSync, fs.renameSync, fs.statSync, dirname, CRASH_START, exitDetail,
+    basename, extname, () => {}, () => {}, async () => {},
     ...CONFIG_EXPORTS.map((name) => config[name]),
   );
 
