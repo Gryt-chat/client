@@ -182,6 +182,7 @@ export function LocalIdentitySection() {
           words={words}
           copyLabel="Copy recovery key"
           onHide={closePanel}
+          guest
           note={
             <>
               These 24 words can restore your identity. Anyone who has them can

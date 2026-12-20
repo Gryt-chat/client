@@ -31,17 +31,20 @@ export async function nextWordsView(
 
 export const RECOVERY_KEY_FILE_NAME = "Gryt recovery key.txt";
 
-/** What "Save as file" writes: the words, then how to use them. */
-export function recoveryKeyFileText(words: string): string {
-  return [
-    "Gryt recovery key",
-    "",
-    words.trim(),
-    "",
-    "These 24 words are your encryption key. On a new device, sign in to Gryt and choose",
-    "\"My phone isn't here\" and type them in, or scan the QR code from Your devices on a device that has your key.",
-    "",
-    "Keep this file private. Anyone with these words can read your encrypted messages and act as you.",
-    "",
-  ].join("\n");
+/** What "Save as file" writes: the words, then how to use them. `guest` is the identity used without an account. */
+export function recoveryKeyFileText(words: string, guest = false): string {
+  const use = guest
+    ? [
+        "These 24 words are the identity you use on servers you joined without an account. On a new device,",
+        "open Settings, go to Security, choose Restore identity and paste them in.",
+        "",
+        "Keep this file private. Anyone with these words can act as you on those servers.",
+      ]
+    : [
+        "These 24 words are your encryption key. On a new device, sign in to Gryt and choose",
+        "\"My phone isn't here\" and type them in, or scan the QR code from Your devices on a device that has your key.",
+        "",
+        "Keep this file private. Anyone with these words can read your encrypted messages and act as you.",
+      ];
+  return ["Gryt recovery key", "", words.trim(), "", ...use, ""].join("\n");
 }

@@ -63,6 +63,11 @@ function context(keyIsHere: boolean) {
   assert.equal(text.split("\n")[2], WORDS, "the words on a line of their own, trimmed");
   assert.match(text, /My phone isn't here/, "says what to choose on a new device");
   assert.match(text, /Keep this file private/);
+
+  const guest = recoveryKeyFileText(WORDS, true);
+  assert.equal(guest.split("\n")[2], WORDS);
+  assert.doesNotMatch(guest, /My phone isn't here|encryption key/, "a guest identity has neither");
+  assert.match(guest, /Restore identity/, "names the button a guest restores with");
   assert.equal(RECOVERY_KEY_FILE_NAME, "Gryt recovery key.txt");
 }
 
@@ -79,6 +84,7 @@ function context(keyIsHere: boolean) {
 
   const guest = read("src/packages/settings/src/components/localIdentitySection.tsx");
   assert.match(guest, /<RecoveryWordsPanel/, "the guest section shares the panel rather than a copy");
+  assert.match(guest, /onHide=\{closePanel\}\n\s+guest\n/, "and asks for the guest file text");
   assert.doesNotMatch(guest, /navigator\.clipboard/);
 
   const security = read("src/packages/settings/src/components/securitySettings.tsx");
