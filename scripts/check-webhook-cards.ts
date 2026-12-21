@@ -116,6 +116,7 @@ const MENTION = `[@me](mention:${ME})`;
 assert.equal(mentionsViewer({ text: `hi ${MENTION}` }, ME), true);
 assert.equal(mentionsViewer({ text: `hi ${MENTION}` }, undefined), false);
 assert.equal(mentionsViewer({ text: "hi [@them](mention:user-2)" }, ME), false);
+assert.equal(mentionsViewer({ text: "hi [@them](mention:user-12)" }, ME), false, "an id that starts with the viewer's counted");
 assert.equal(mentionsViewer({ text: null }, ME), false);
 assert.equal(
   mentionsViewer({ text: MENTION, text_fallback: true }, ME),

@@ -39,7 +39,7 @@ export function mentionsViewer(
   mass?: MentionViewer,
 ): boolean {
   if (!viewerId || !message.text || message.text_fallback === true) return false;
-  if (message.text.includes(`mention:${viewerId}`)) return true;
+  if (message.text.includes(`(mention:${viewerId})`)) return true;
   const sender = message.sender_server_id;
   const person = !!sender && sender !== "system" && !sender.startsWith("webhook:");
   return !!mass && person && massMentionHits(message.text, mass);
