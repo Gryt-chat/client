@@ -369,12 +369,15 @@ export function DmPersonPanel({
           <Option icon={<PiMagnifyingGlassBold size={16} />} label="Search in this chat" onClick={onSearch} />
           <Option icon={<PiArchiveFill size={16} />} label="Import from Discord" onClick={onImport} />
           <NotificationsOption host={host} conversationId={conversation.conversation_id} />
-          <button type="button" onClick={() => setThemeOpen(true)} className={OPTION_CLASS}>
-            <span className="flex text-gryt-muted"><Palette weight="fill" size={16} /></span>
-            <span className="flex-1">Theme</span>
-            <span className="h-3.5 w-3.5 rounded-full" style={{ background: theme ? paint(dmThemeLook(theme, resolvedAppearance).sent) : "var(--gryt-accent-4)" }} />
-            <span className="text-xs text-gryt-muted">{dmThemeName(theme)}</span>
-          </button>
+          {/* A server that stores themes always sends the key, null included. An older one leaves it out. */}
+          {"theme" in conversation && (
+            <button type="button" onClick={() => setThemeOpen(true)} className={OPTION_CLASS}>
+              <span className="flex text-gryt-muted"><Palette weight="fill" size={16} /></span>
+              <span className="flex-1">Theme</span>
+              <span className="h-3.5 w-3.5 rounded-full" style={{ background: theme ? paint(dmThemeLook(theme, resolvedAppearance).sent) : "var(--gryt-accent-4)" }} />
+              <span className="text-xs text-gryt-muted">{dmThemeName(theme)}</span>
+            </button>
+          )}
           {reencryptProgress && <Option icon={<PiLockFill size={16} />} label="Encrypting older messages" detail={`${reencryptProgress.done} of ${reencryptProgress.total}`} />}
         </div>
         {importSection}
