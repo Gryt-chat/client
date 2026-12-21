@@ -1201,9 +1201,7 @@ function ServerPreview({
             turns into a refusal.
           */}
           {info?.identityTiers && !alreadyMember && (
-            <Chip
-              color={info.identityTiers.includes("local") ? "green" : "gray"}
-            >
+            <Chip tone={info.identityTiers.includes("local") ? "success" : "neutral"}>
               {info.identityTiers.includes("local")
                 ? "No account needed"
                 : "Account required"}

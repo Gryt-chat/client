@@ -1,4 +1,4 @@
-import { Button, Chip } from "@gryt/ui";
+import { Button, Chip, type ChipTone } from "@gryt/ui";
 import type { LatencyBreakdown } from "@gryt/voice";
 import { useVoiceLatency } from "@gryt/voice";
 import { useState } from "react";
@@ -105,11 +105,11 @@ function ratingColor(estimatedMs: number | null): string {
   return "var(--gryt-danger-11)";
 }
 
-function ratingChip(estimatedMs: number | null) {
-  if (estimatedMs === null) return "gray";
-  if (estimatedMs < 30) return "green";
-  if (estimatedMs < 80) return "blue";
-  return estimatedMs < 150 ? "orange" : "red";
+function ratingChip(estimatedMs: number | null): ChipTone {
+  if (estimatedMs === null) return "neutral";
+  if (estimatedMs < 30) return "success";
+  if (estimatedMs < 80) return "secondary";
+  return estimatedMs < 150 ? "warning" : "danger";
 }
 
 function ratingLabel(estimatedMs: number | null): string {
@@ -146,9 +146,7 @@ export function LatencyPanel() {
             <span className="text-base font-bold" style={{ color: ratingColor(latency.estimatedOneWayMs), fontFamily: "var(--code-font-family)" }}>
               {ms(latency.estimatedOneWayMs)}
             </span>
-            <Chip tone="neutral"
-              color={ratingChip(latency.estimatedOneWayMs)}
-            >
+            <Chip tone={ratingChip(latency.estimatedOneWayMs)}>
               {ratingLabel(latency.estimatedOneWayMs)}
             </Chip>
           </div>

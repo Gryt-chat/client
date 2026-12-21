@@ -24,9 +24,9 @@ import { EmbeddedServerLogs } from "./embeddedServerLogs";
 import { HIGHLIGHT_MS, SettingsContainer } from "./settingsComponents";
 
 const RUN_STATE = {
-  running: { color: "green", label: "Running" },
-  starting: { color: "amber", label: "Starting…" },
-  stopped: { color: "gray", label: "Stopped" },
+  running: { tone: "success", label: "Running" },
+  starting: { tone: "warning", label: "Starting…" },
+  stopped: { tone: "neutral", label: "Stopped" },
 } as const;
 
 /**
@@ -285,7 +285,7 @@ function HostedServerCard({
               <span className="text-sm font-bold truncate">
                 {name}
               </span>
-              <Chip tone="neutral" color={RUN_STATE[runState].color}>
+              <Chip tone={RUN_STATE[runState].tone}>
                 {RUN_STATE[runState].label}
               </Chip>
             </div>

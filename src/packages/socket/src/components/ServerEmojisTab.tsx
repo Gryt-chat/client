@@ -289,7 +289,7 @@ export function ServerEmojisTab({
               <span className="text-sm" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                 :{j.name}:
               </span>
-              <Chip tone="neutral" color={j.status === "processing" ? "amber" : "gray"}>
+              <Chip tone={j.status === "processing" ? "warning" : "neutral"}>
                 {j.status}
               </Chip>
             </div>
