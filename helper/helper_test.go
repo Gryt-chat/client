@@ -397,6 +397,26 @@ func TestReleaseSparesAReplacement(t *testing.T) {
 	}
 }
 
+func TestHolderThatLetsGoIsRetried(t *testing.T) {
+	dir := shortDir(t)
+	path := filepath.Join(dir, "discord-ipc-0")
+	table := &fakeTable{names: map[string]int{}}
+	u := newUnixSlots(dir, table.read)
+	l := otherListener(t, path)
+	table.set(path, os.Getppid())
+	if _, err := u.Claim(0); err != errHeld {
+		t.Fatalf("a slot with a live holder must count as held, got %v", err)
+	}
+	if u.WorthRetrying(0) {
+		t.Fatal("retried a slot its running holder still has")
+	}
+	l.Close()
+	table.drop(path)
+	if !u.WorthRetrying(0) {
+		t.Fatal("the holder let go of the slot while still running, so it should be tried again")
+	}
+}
+
 func TestOneHelperAtATime(t *testing.T) {
 	h := start(t, nil)
 	h.app().until(holdingSlot(0))

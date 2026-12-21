@@ -58,7 +58,8 @@ func (u *unixSlots) WorthRetrying(slot int) bool {
 	if !known || pid == 0 {
 		return true
 	}
-	if syscall.Kill(pid, 0) == syscall.ESRCH {
+	// The holder can let go and keep running: the app does, so the helper can move down.
+	if _, err := os.Lstat(u.path(slot)); os.IsNotExist(err) || syscall.Kill(pid, 0) == syscall.ESRCH {
 		delete(u.holders, slot)
 		return true
 	}
