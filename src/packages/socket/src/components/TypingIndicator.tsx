@@ -47,7 +47,7 @@ export function TypingIndicator({ typingUsers, serverHost, nameTags }: TypingInd
                 src={resolveAvatarSrc(first.avatarFileId && serverHost ? getUploadsFileUrl(serverHost, first.avatarFileId, { thumb: true }) : undefined, first.nickname, first.avatarWorn)}
               />
             )}
-            <span className="text-xs" style={{ color: "var(--gryt-neutral-11)", fontSize: 13 }}>
+            <span className="gryt-on-pattern text-xs" style={{ color: "var(--gryt-neutral-11)", fontSize: 13 }}>
               {buildLabel(typingUsers, nameTags)}
             </span>
           </div>
