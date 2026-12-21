@@ -121,6 +121,7 @@ function useSettingsHook() {
   const [officialServerHidden, setOfficialServerHiddenState] = useState(false);
 
   const [autoLoadEmbeds, setAutoLoadEmbedsState] = useState(false);
+  const [showDmThemes, setShowDmThemesState] = useState(true);
   const [micSilentWarningDismissed, setMicSilentWarningDismissedState] =
     useState(false);
 
@@ -198,6 +199,7 @@ function useSettingsHook() {
       setAutoLoadEmbedsState(
         getUserValue("autoLoadEmbeds", false),
       );
+      setShowDmThemesState(getUserValue("showDmThemes", true));
       setPinChannelsSidebarState(getUserValue("pinChannelsSidebar", true));
       setPinMembersSidebarState(getUserValue("pinMembersSidebar", true));
       setAfkTimeoutMinutes(getUserValue("afkTimeoutMinutes", 5));
@@ -565,6 +567,11 @@ function useSettingsHook() {
     setUserValue("autoLoadEmbeds", value);
   }
 
+  function updateShowDmThemes(value: boolean) {
+    setShowDmThemesState(value);
+    setUserValue("showDmThemes", value);
+  }
+
   function updateMicSilentWarningDismissed(dismissed: boolean) {
     setMicSilentWarningDismissedState(dismissed);
     setUserValue("micSilentWarningDismissed", dismissed);
@@ -612,6 +619,8 @@ function useSettingsHook() {
 
     autoLoadEmbeds,
     setAutoLoadEmbeds: updateAutoLoadEmbeds,
+    showDmThemes,
+    setShowDmThemes: updateShowDmThemes,
     micSilentWarningDismissed,
     setMicSilentWarningDismissed: updateMicSilentWarningDismissed,
 

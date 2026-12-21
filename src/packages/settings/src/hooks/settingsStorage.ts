@@ -138,6 +138,9 @@ export interface Settings {
   /** Off by default: an embed is another company's page, so it waits to be asked. */
   autoLoadEmbeds: boolean;
   setAutoLoadEmbeds: (value: boolean) => void;
+  /** Off, every DM wears your own app theme. */
+  showDmThemes: boolean;
+  setShowDmThemes: (value: boolean) => void;
   setMicSilentWarningDismissed: (value: boolean) => void;
 
   pinChannelsSidebar: boolean;
@@ -343,6 +346,8 @@ export const settingsInit: Settings = {
 
   autoLoadEmbeds: false,
   setAutoLoadEmbeds: noop,
+  showDmThemes: true,
+  setShowDmThemes: noop,
 
   pinChannelsSidebar: true,
   setPinChannelsSidebar: noop,
