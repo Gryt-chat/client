@@ -551,10 +551,10 @@
   resolved "https://registry.yarnpkg.com/@floating-ui/utils/-/utils-0.2.12.tgz#afefe785949f16ac4cdd1e695935a321572dd56a"
   integrity sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww==
 
-"@gryt/core@0.36.3":
-  version "0.36.3"
-  resolved "https://registry.yarnpkg.com/@gryt/core/-/core-0.36.3.tgz#e1d8a92d964ec0e0c1c9b6076486a6d2ada6f0bf"
-  integrity sha512-DFjcHq5jMb/Hy2/TWub5B9Q8ChjDWdTiYcjrRjqR/XOLkspaY6vnWTXP4A2mVGoW4DnVULVTWdnWrPFvzxYY+g==
+"@gryt/core@0.37.0":
+  version "0.37.0"
+  resolved "https://registry.yarnpkg.com/@gryt/core/-/core-0.37.0.tgz#c03bd5c629ef484b5002102d6ab9489715f6f1be"
+  integrity sha512-WOkwlieJxyfTcookh9KqWkur2c2fh+1+cP8HoOPGCfKvAkitQTHliMAnRkaB+AqI+SlQagHnxuDWi4WhyMWmNQ==
   dependencies:
     "@gryt/crypto" "0.18.1"
     "@noble/hashes" "^2.3.0"
@@ -581,19 +581,19 @@
   resolved "https://registry.yarnpkg.com/@gryt/owl/-/owl-0.9.0.tgz#515c4dbcad451a2637a5587e91394a1228a38a7c"
   integrity sha512-T+THSttOoRKUlSEhemXgd3UE5/qW0tdXt5LCUEGUYqPLNkoCbRkypr5VOMScVXMQda49UU50X58jDZIhurZTgg==
 
-"@gryt/theme@^0.13.1":
-  version "0.13.1"
-  resolved "https://registry.yarnpkg.com/@gryt/theme/-/theme-0.13.1.tgz#0979f78b677413d205896892044dd6ea10a62fec"
-  integrity sha512-/NeIgtMR1axuCSmMPsWDGeQWhenCsshtKT3js/y1nAdYCPmVayJ81jM6t2c0CQ1zlNYsSEMPkkPcKVOZdGw2eA==
+"@gryt/theme@^0.14.1":
+  version "0.14.1"
+  resolved "https://registry.yarnpkg.com/@gryt/theme/-/theme-0.14.1.tgz#76640e35ce9afe656f4470c3b03915a9db51a066"
+  integrity sha512-Tq16qRYHg+ZRjlMKSAEMoq2KOOQbckzkmWIWcK5yQm6GOzhntRETo2heje31gr/8eIcN1OXKQaaQqY5dIxswWA==
 
-"@gryt/ui@^0.57.1":
-  version "0.57.1"
-  resolved "https://registry.yarnpkg.com/@gryt/ui/-/ui-0.57.1.tgz#6fc4bb7f41a21c93b74d86f7a9e16243413de2de"
-  integrity sha512-/ujWQIH6OXVOsy11zOxQlYBXFjk1x5Emvog4qVzPVPCDGj0VNACHRigD4LT4v2s0kTLFUDqMcwcQ1G5d8/dX4Q==
+"@gryt/ui@^0.58.0":
+  version "0.58.0"
+  resolved "https://registry.yarnpkg.com/@gryt/ui/-/ui-0.58.0.tgz#a00fa1c44bf17a0352328777fcdc2328ca0b640d"
+  integrity sha512-Pp1967thNgp6YaUBzddfVN5jRQw38BfRgORSAEswl/mAwvm7hmtbB+VHIJc2eq6p0lGGqHWfafg745+ZHgZpHA==
   dependencies:
     "@base-ui/react" "^1.7.0"
     "@gryt/owl" "^0.9.0"
-    "@gryt/theme" "^0.13.1"
+    "@gryt/theme" "^0.14.1"
     "@phosphor-icons/react" "^2.1.10"
     "@tanstack/react-virtual" "^3.13.12"
     clsx "^2.1.1"

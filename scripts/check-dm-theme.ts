@@ -18,10 +18,11 @@ assert.equal(light["--dm-received-ink"], "#000000");
 assert.equal(dark["--dm-received-ink"], "#ffffff");
 assert.ok(dark["--gryt-accent-9"]);
 
-// Text, status colours, radii and fonts stay the app's.
-const allowed = /^--(color-)?gryt-(accent|neutral-1$|neutral-2$|neutral-3$|neutral-a\d+$|bg$|surface|on-accent)|^--dm-/;
+// Main text, status colours, radii and fonts stay the app's; grey text follows the theme.
+const allowed = /^--(color-)?gryt-(accent|neutral-1$|neutral-2$|neutral-3$|neutral-11$|neutral-a\d+$|bg$|muted$|surface|on-accent)|^--dm-/;
 for (const name of [...Object.keys(dark), ...Object.keys(light)]) assert.match(name, allowed);
-for (const name of ["--gryt-neutral-12", "--gryt-neutral-11", "--gryt-danger", "--gryt-radius-md", "--gryt-text"]) assert.equal(dark[name], undefined, name);
+assert.ok(dark["--gryt-neutral-11"]);
+for (const name of ["--gryt-neutral-12", "--gryt-danger", "--gryt-radius-md", "--gryt-text"]) assert.equal(dark[name], undefined, name);
 
 // A pattern draws behind the messages only (tile patterns wait for their tile), and puts a pill behind the text that sits on it.
 assert.doesNotMatch(dmThemeCss({ theme: ocean }, "dark") ?? "", /chat-scroll-container|gryt-on-pattern/);
