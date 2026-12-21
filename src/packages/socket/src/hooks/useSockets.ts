@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { io, type Socket } from "socket.io-client";
 
-import { deliverPluginMessage, setPluginApiMessageSender } from "@/addons";
+import { deliverPluginMessage, forgetAnnouncedPlugins, setPluginApiMessageSender } from "@/addons";
 import type { MemberKeyState } from "@/common";
 import { singletonHook } from "@/common";
 import { effectiveContactPrefs, ensureSchemeKnown, getOwnServerUserId, getServerAccessToken, getServerRefreshToken, getServerWsBase, removeServerAccessToken, removeServerRefreshToken, useUnreadBadge, useUserId } from "@/common";
@@ -468,6 +468,7 @@ function useSocketsHook() {
         // Already gone. Dropping the reference below is what matters.
       }
       delete newSockets[host];
+      forgetAnnouncedPlugins(host);
       changed = true;
       setServerConnectionStatus((prev) => {
         const next = { ...prev };
