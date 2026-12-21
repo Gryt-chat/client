@@ -22,11 +22,13 @@ export function RecoveryWordsPanel({
   note,
   copyLabel,
   onHide,
+  guest = false,
 }: {
   words: string;
   note: ReactNode;
   copyLabel: string;
   onHide(): void;
+  guest?: boolean;
 }) {
   const [copied, setCopied] = useState(false);
   const [qr, setQr] = useState(false);
@@ -44,7 +46,7 @@ export function RecoveryWordsPanel({
         </div>
       )}
       <div className="flex gap-2 flex-wrap">
-        <Button tone="neutral" size="small" onClick={() => saveBlob(new Blob([recoveryKeyFileText(words)], { type: "text/plain" }), RECOVERY_KEY_FILE_NAME)}>
+        <Button tone="neutral" size="small" onClick={() => saveBlob(new Blob([recoveryKeyFileText(words, guest)], { type: "text/plain" }), RECOVERY_KEY_FILE_NAME)}>
           Save as file
         </Button>
         <Button tone="neutral" size="small" aria-pressed={qr} onClick={() => setQr((v) => !v)}>
