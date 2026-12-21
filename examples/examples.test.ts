@@ -82,17 +82,17 @@ function harness({ game = "Factorio" as string | undefined, hosts = [] as string
   return Object.assign(state, { tick });
 }
 
-/** The plugin's roster handler, which it subscribes to at activate. */
+/** The plugin's roster handler, which it subscribes to at load. */
 function rosterOf(state: ReturnType<typeof harness>) {
   const roster = state.subs.get("roster");
-  assert.ok(roster, "subscribed at activate, not on first send");
+  assert.ok(roster, "subscribed at load, not on first send");
   return roster;
 }
 
+/** Imports it and nothing more, the way the addon host does. */
 async function start(state: ReturnType<typeof harness>) {
-  const { activate } = await import(`${CLIENT}/presence/index.js?${Math.random()}`);
-  activate();
-  // activate() kicks off the first tick without awaiting it.
+  await import(`${CLIENT}/presence/index.js?${Math.random()}`);
+  // The first tick starts at import without being awaited.
   await new Promise((r) => setTimeout(r, 5));
   return state;
 }
