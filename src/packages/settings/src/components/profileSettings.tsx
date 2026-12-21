@@ -188,6 +188,7 @@ function ProfileEditor({
 }: ProfileEditorProps) {
   const [draft, setDraft] = useState(nickname);
   const [showRemoveConfirm, setShowRemoveConfirm] = useState(false);
+  const removedFrom = scopedToServer ?? (serverLabel && "all your servers");
 
   // From the box, not what is saved: the nickname is the seed, so this is the
   // only way to see what you are about to look like.
@@ -265,7 +266,7 @@ function ProfileEditor({
             open={showRemoveConfirm}
             onOpenChange={(open) => { if (!open) setShowRemoveConfirm(false); }}
             title="Remove avatar?"
-            description={`Your avatar will be removed${serverLabel ? ` from ${serverLabel}` : ""}. This action cannot be undone.`}
+            description={`Your avatar will be removed${removedFrom ? ` from ${removedFrom}` : ""}. This action cannot be undone.`}
             confirmLabel="Remove"
             onConfirm={onRemoveAvatar}
           />
