@@ -1,10 +1,10 @@
-import { base64Url as encodeBase64Url } from "@gryt/crypto";
+import { base64Url as encodeBase64Url, parseIdentityBackup } from "@gryt/crypto";
 
 /**
  * Being yourself on a new device without moving your key to it: the saved key signs
  * a statement that this device's key is you. Per server, as the file is.
  */
-import { getPublicKeyJwk, parseIdentityBackup } from "./identity-keys";
+import { getPublicKeyJwk } from "./identity-keys";
 import { decodeJwt } from "./jwt";
 import { jwkThumbprint } from "./server-pins";
 

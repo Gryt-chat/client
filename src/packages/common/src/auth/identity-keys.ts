@@ -9,7 +9,10 @@ import {
   deriveDmKeyPair,
   derivePersonKeyPair,
   type DmKeyPair,
+  type IdentityBackup,
+  type IdentityBackupEntry,
   type MlsDevice,
+  parseIdentityBackup,
   signDmKeyBinding,
   signPersonKeyBinding,
 } from "@gryt/crypto";
@@ -718,38 +721,6 @@ export async function backfillGuestHistory(): Promise<void> {
   }
 }
 
-export interface IdentityBackupEntry {
-  /**
-   * What the identity is filed under: a server lineage since GRYT-257, an address
-   * before it. Restored under the same name and moved on the next join.
-   */
-  scope: string;
-  /** Last address it was used at. Display only. */
-  host?: string;
-  privateJwk: JsonWebKey;
-  publicJwk: JsonWebKey;
-}
-
-export interface IdentityBackup {
-  type: "gryt-local-identity-backup";
-  version: 2;
-  exportedAt: string;
-  /**
-   * The seed, base64url. Absent in files written before it existed. Carried
-   * alongside the keys: identities generated at random travel as themselves.
-   */
-  seed?: string;
-  identities: IdentityBackupEntry[];
-}
-
-/** Version 1, where `host` held what version 2 calls `scope`. Read, never written. */
-interface IdentityBackupV1 {
-  type: "gryt-local-identity-backup";
-  version: 1;
-  exportedAt: string;
-  identities: { host: string; privateJwk: JsonWebKey; publicJwk: JsonWebKey }[];
-}
-
 export interface ExportResult {
   backup: IdentityBackup;
 }
@@ -836,58 +807,6 @@ export async function readIdentityForLinking(): Promise<{ seed: Uint8Array; keys
   } finally {
     db.close();
   }
-}
-
-type AnyIdentityBackup = IdentityBackup | IdentityBackupV1;
-
-function isBackup(value: unknown): value is AnyIdentityBackup {
-  if (!value || typeof value !== "object") return false;
-  const b = value as Partial<AnyIdentityBackup>;
-  return (
-    b.type === "gryt-local-identity-backup" &&
-    (b.version === 1 || b.version === 2) &&
-    Array.isArray(b.identities)
-  );
-}
-
-/**
- * Both versions as one shape. Version 1 filed everything under the address and
- * called that field `host`, which is what version 2 calls `scope`.
- */
-function backupEntries(backup: AnyIdentityBackup): IdentityBackupEntry[] {
-  if (backup.version === 2) return backup.identities;
-  return backup.identities.map((e) => ({
-    scope: e.host,
-    host: e.host,
-    privateJwk: e.privateJwk,
-    publicJwk: e.publicJwk,
-  }));
-}
-
-/**
- * Read a backup file into entries, or say it is not one. Shared with
- * `device-delegation.ts`; a second copy is how one rejects what the other writes.
- */
-export interface ParsedIdentityBackup {
-  /** Base64url, when the file carries one. */
-  seed?: string;
-  identities: IdentityBackupEntry[];
-}
-
-export function parseIdentityBackup(raw: string): ParsedIdentityBackup {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(raw);
-  } catch {
-    throw new Error("That file isn't a Gryt identity backup.");
-  }
-  if (!isBackup(parsed)) {
-    throw new Error("That file isn't a Gryt identity backup.");
-  }
-  return {
-    seed: parsed.version === 2 ? parsed.seed : undefined,
-    identities: backupEntries(parsed),
-  };
 }
 
 /** One stored key from a backup entry. False when the entry is missing a part. */
