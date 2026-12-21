@@ -190,7 +190,7 @@ export const MessageTimestamp = ({ date, receivedAt }: { date: Date; receivedAt?
 );
 
 export const DateSeparator = ({ date }: { date: Date }) => (
-  <LabelledDivider className="py-2" labelClassName="text-gryt-muted font-medium">
+  <LabelledDivider className="py-2" labelClassName="gryt-on-pattern text-gryt-muted font-medium">
     {formatDateSeparator(date)}
   </LabelledDivider>
 );

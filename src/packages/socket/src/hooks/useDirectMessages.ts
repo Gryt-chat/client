@@ -45,6 +45,8 @@ interface UseDirectMessagesResult {
   addToGroup: (conversationId: string, targetServerUserId: string) => void;
   /** Leave for good. Not hiding — nothing brings this one back. */
   leaveGroup: (conversationId: string) => void;
+  /** A conversation's theme, for both people. `null` is the app's own. */
+  setTheme: (conversationId: string, theme: object | null) => void;
   /** Whether the server will take a new one at all. */
   dmsDisabled: boolean;
 }
@@ -178,6 +180,11 @@ export function useDirectMessages({
     [emit],
   );
 
+  const setTheme = useCallback(
+    (conversationId: string, theme: object | null) => emit("dm:theme:set", { conversationId, theme }),
+    [emit],
+  );
+
   const directMessages = useMemo(
     () => conversations.filter((c) => c.kind !== "group"),
     [conversations],
@@ -193,6 +200,7 @@ export function useDirectMessages({
     updateGroup,
     addToGroup,
     leaveGroup,
+    setTheme,
     dmsDisabled,
   };
 }

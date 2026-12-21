@@ -1,4 +1,5 @@
 import { AddReactionButton, Avatar, MessageHoverToolbar, Popover, ReactionPill, Tooltip } from "@gryt/ui";
+import { Palette } from "@phosphor-icons/react";
 import { AnimatePresence, motion, useIsPresent } from "motion/react";
 import { type CSSProperties, forwardRef, memo, type ReactNode, useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 
@@ -18,7 +19,7 @@ import { isFileCard, isGridImage } from "./attachmentKinds";
 import { BotTag } from "./BotTag";
 import type { ChatMessage, Reaction } from "./chatUtils";
 import { DateSeparator, MessageTimestamp, NewMessagesDivider, toDate } from "./chatUtils";
-import { ADDED_LINE } from "./chatViewHelpers";
+import { ADDED_LINE, themeLineText } from "./chatViewHelpers";
 import { CollapsibleText } from "./CollapsibleText";
 import { DiscordOnlyBadge } from "./DiscordOnlyBadge";
 import { EmojiPicker } from "./EmojiPicker";
@@ -70,7 +71,7 @@ export interface MessageMeta {
   isFirstEdited: boolean;
   isSystem: boolean;
   /** Which way the arrow points on a system event row. */
-  systemEvent?: "joined" | "left" | "added";
+  systemEvent?: "joined" | "left" | "added" | "theme";
   isWebhook: boolean;
   /** Whether a bot wrote it. Server-derived; see BotTag. */
   isBot?: boolean;
@@ -343,7 +344,7 @@ export const MessageRow = memo(forwardRef<HTMLDivElement, MessageRowProps>(({
   );
 
   const nameLineNode = (
-              <div className="flex items-baseline gap-2" style={{ marginBottom: 2, justifyContent: alignRight ? "flex-end" : undefined }}>
+              <div className="gryt-on-pattern flex items-baseline gap-2" style={{ marginBottom: 2, ...(alignRight && { justifyContent: "flex-end", marginLeft: "auto" }) }}>
                 {/* Role colour first, so a name reads the same here as it does
                     in the member sidebar. It applies to your own messages too:
                     the sidebar colours you by role like everybody else, and
@@ -466,6 +467,9 @@ export const MessageRow = memo(forwardRef<HTMLDivElement, MessageRowProps>(({
   );
 
   const rowKind = rowKindOf(meta, look);
+  const systemText = meta.systemEvent === "theme" ? themeLineText(m.text ?? "", currentUserId) : m.text;
+  const systemIcons = { left: <PiDoorOpenBold size={13} />, theme: <Palette weight="fill" size={13} />, joined: <PiSignInBold size={13} />, added: null };
+  const systemIcon = systemIcons[meta.systemEvent ?? "joined"];
   const content = (
     <>
       {meta.showNewMessageDivider && <NewMessagesDivider />}
@@ -492,11 +496,11 @@ export const MessageRow = memo(forwardRef<HTMLDivElement, MessageRowProps>(({
           <div ref={rowRef} data-message-id={m.message_id} className="text-sm" style={{ width: "100%", padding: "4px 0", color: "var(--gryt-neutral-11)", wordBreak: "break-word", ...(tiny ? { display: "flow-root", paddingInline: 8 } : { display: "flex", gap: 8, alignItems: "baseline" }) }}>
             <span style={tiny ? { float: "left", display: "inline-flex", alignItems: "baseline", gap: 6, marginRight: 6 } : { display: "contents" }}>
               <span style={tiny ? undefined : { width: COMPACT_TIME_WIDTH, flex: "none", fontSize: 11, textAlign: "right" }}>{compactTime}</span>
-              <span aria-hidden="true" style={{ flex: "none", color: "var(--gryt-neutral-9)", position: "relative", top: 2 }}>{meta.systemEvent === "left" ? <PiDoorOpenBold size={13} /> : <PiSignInBold size={13} />}</span>
+              <span aria-hidden="true" style={{ flex: "none", color: "var(--gryt-neutral-9)", position: "relative", top: 2 }}>{systemIcon}</span>
             </span>
             <span style={{ minWidth: 0 }}>
               <MarkdownRenderer
-                content={m.text}
+                content={systemText}
                 memberNicknames={memberNicknames}
                 mentionMembersById={memberList}
                 serverHost={serverHost}
@@ -517,7 +521,7 @@ export const MessageRow = memo(forwardRef<HTMLDivElement, MessageRowProps>(({
             style={{ width: 51, color: "var(--gryt-neutral-9)", position: "relative", top: 2 }}
             aria-hidden="true"
           >
-            {meta.systemEvent === "left" ? <PiDoorOpenBold size={13} /> : <PiSignInBold size={13} />}
+            {systemIcon}
           </span>
 
           {/* A row rather than a span, because MarkdownRenderer emits a block
@@ -526,12 +530,12 @@ export const MessageRow = memo(forwardRef<HTMLDivElement, MessageRowProps>(({
               to stop. Baseline-aligned so the small time sits on the text's
               baseline rather than the box's. */}
           <span
-            className="flex flex-wrap items-baseline gap-2 text-sm"
-            style={{ flex: 1, minWidth: 0, color: "var(--gryt-neutral-11)", wordBreak: "break-word" }}
+            className="gryt-on-pattern flex flex-wrap items-baseline gap-2 text-sm"
+            style={{ flex: "0 1 auto", minWidth: 0, color: "var(--gryt-neutral-11)", wordBreak: "break-word" }}
           >
             <span style={{ minWidth: 0 }}>
               <MarkdownRenderer
-                content={m.text}
+                content={systemText}
                 memberNicknames={memberNicknames}
                 mentionMembersById={memberList}
                 serverHost={serverHost}

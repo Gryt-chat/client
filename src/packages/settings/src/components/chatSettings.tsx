@@ -12,6 +12,8 @@ export function ChatSettings() {
     setBlurProfanity,
     autoLoadEmbeds,
     setAutoLoadEmbeds,
+    showDmThemes,
+    setShowDmThemes,
   } = useSettings();
   const trustedHosts = useTrustedEmbedHosts();
 
@@ -50,6 +52,13 @@ export function ChatSettings() {
           </div>
         </div>
       )}
+
+      <ToggleSetting
+        title="Show conversation themes"
+        description="Turn it off to see every conversation in your own colours."
+        checked={showDmThemes}
+        onCheckedChange={setShowDmThemes}
+      />
 
       <Divider />
 
