@@ -40,6 +40,7 @@ import { useCalls } from "../hooks/useCalls";
 import { useChannelSettings, useHandleChannelClick } from "../hooks/useChannelSettings";
 import { useChat } from "../hooks/useChat";
 import { conversationTitle, type DirectConversation,useDirectMessages } from "../hooks/useDirectMessages";
+import { useDmThemeOverride } from "../hooks/useDmThemeOverride";
 import { useLatencyReporting } from "../hooks/useLatencyReporting";
 import { useChannelIcons, useIsTinyWindow, useMemberListMode, useRoomForThreadBeside, useRoomForVoicePanel } from "../hooks/useNarrowWindow";
 import { usePeerKeyCheck } from "../hooks/usePeerKeyCheck";
@@ -754,6 +755,7 @@ export const ServerView = ({ dmSpace = false }: { dmSpace?: boolean }) => {
       : undefined),
     [dmSpace, selectedDmId, directConversations],
   );
+  useDmThemeOverride(activeDm);
   const mlsSource = useMlsSource(viewingHost);
   const discordImport = useDiscordImport({
     host: viewingHost,

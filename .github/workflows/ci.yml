@@ -41,6 +41,7 @@ jobs:
       - run: yarn test:narrow-dm-parity
       - run: yarn test:unread-split
       - run: yarn test:search-snippet
+      - run: yarn test:dm-theme
       - run: yarn test:lan-server-memory
       - run: yarn test:sound-presets
       - run: yarn test:lan-discovery

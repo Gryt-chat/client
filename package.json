@@ -36,6 +36,7 @@
     "test:doctor-sfu": "node scripts/check-doctor-sfu.ts",
     "test:narrow-dm-parity": "node scripts/check-narrow-dm-parity.ts",
     "test:search-snippet": "node --disable-warning=ExperimentalWarning scripts/check-search-snippet.ts",
+    "test:dm-theme": "node --disable-warning=ExperimentalWarning scripts/check-dm-theme.ts",
     "test:unread-split": "node --disable-warning=ExperimentalWarning scripts/check-unread-split.ts",
     "test:lan-server-memory": "node scripts/check-lan-server-memory.ts",
     "test:sound-presets": "node --disable-warning=ExperimentalWarning scripts/check-sound-presets.ts",
