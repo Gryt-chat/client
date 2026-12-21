@@ -1,5 +1,5 @@
 import { execFile } from "child_process";
-import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "fs";
+import { appendFileSync, mkdirSync, readFileSync, readlinkSync, writeFileSync } from "fs";
 import { basename, dirname, extname } from "path";
 import { promisify } from "util";
 
@@ -29,6 +29,11 @@ export function forgetMyChildren(file: string): void {
 
 async function nameOf(pid: number): Promise<string> {
   try {
+    // ps reports a thread name on Linux (Node shows "MainThread"), so read the exe instead.
+    if (process.platform === "linux") {
+      const exe = readlinkSync(`/proc/${pid}/exe`);
+      return basename(exe, extname(exe));
+    }
     const { stdout } =
       process.platform === "win32"
         ? await run("tasklist", ["/FI", `PID eq ${pid}`, "/FO", "CSV", "/NH"], { windowsHide: true })
