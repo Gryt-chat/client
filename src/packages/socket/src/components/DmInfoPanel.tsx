@@ -1,6 +1,6 @@
-import type { DirectConversation } from "@gryt/core";
+import { type DirectConversation, type DmTheme, dmThemeLook } from "@gryt/core";
 import { Avatar, Button, ContextMenu, Menu } from "@gryt/ui";
-import { BellSlash } from "@phosphor-icons/react";
+import { BellSlash, Palette } from "@phosphor-icons/react";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 import { generatedAvatarColor, getOwnLevel, getUploadsFileUrl, identityScopeFor, type NotificationLevel, openAttachment, openLocalArchive, resolveAvatarSrc, type SealedAttachmentKey, setNotificationLevel, subscribeToPrefs, useTheme } from "@/common";
@@ -8,7 +8,9 @@ import { generatedAvatarColor, getOwnLevel, getUploadsFileUrl, identityScopeFor,
 import { PiArchiveFill, PiBellFill, PiDoorOpenBold,PiEyeSlashFill, PiFileFill, PiLockFill, PiMagnifyingGlassBold, PiPlayFill, PiPlus } from "../../../../lib/icons";
 import type { usePins } from "../hooks/usePins";
 import { cardProfileFor } from "../lib/memberCard/generatedCard";
+import { dmThemeName, paint } from "../utils/dmThemeOverride";
 import { fetchSealedAttachment } from "../utils/sealedAttachments";
+import { DmThemeSheet } from "./DmThemeSheet";
 import { EmojiText } from "./EmojiText";
 import { GroupFace } from "./GroupFace";
 import { ImageLightbox } from "./ImageLightbox";
@@ -304,11 +306,15 @@ function MiniCard({ member, host, statusText, onFullCard }: { member: MemberInfo
 
 /** Board D1: their card as one row, then the options laid out bare, then what this conversation holds. */
 export function DmPersonPanel({
-  host, member, conversation, pins, memberList, onJump, onHide, onSearch, onImport, importSection, reencryptProgress,
+  host, member, conversation, theme, onThemePreview, onThemeSend, pins, memberList, onJump, onHide, onSearch, onImport, importSection, reencryptProgress,
 }: {
   host: string;
   member?: MemberInfo;
   conversation: DirectConversation;
+  /** What the DM wears right now, picks in the sheet included. */
+  theme: DmTheme | null;
+  onThemePreview: (theme: DmTheme | null) => void;
+  onThemeSend: (theme: DmTheme | null) => void;
   pins: ReturnType<typeof usePins>;
   memberList?: Record<string, MemberInfo>;
   onJump: (messageId: string) => void;
@@ -319,15 +325,25 @@ export function DmPersonPanel({
   reencryptProgress?: { done: number; total: number } | null;
 }) {
   const [fullCard, setFullCard] = useState(false);
+  const [themeOpen, setThemeOpen] = useState(false);
+  const { resolvedAppearance } = useTheme();
   const name = member?.nickname || conversation.other.nickname;
   const status = member?.status;
   const where = [status && statusConfig[status].label, member?.activity].filter(Boolean).join(" · ");
+  const panelStyle = { width: PANEL_WIDTH, background: "var(--gryt-neutral-2)", borderRadius: "var(--gryt-radius-lg)" };
+  if (themeOpen) {
+    return (
+      <aside aria-label="Theme" data-gryt="dm-info" className="flex h-full shrink-0 flex-col gap-2 p-2" style={panelStyle}>
+        <DmThemeSheet theme={theme} peerName={name} onPreview={onThemePreview} onSend={onThemeSend} onBack={() => setThemeOpen(false)} />
+      </aside>
+    );
+  }
   return (
     <aside
       aria-label={`About ${conversation.other.nickname}`}
       data-gryt="dm-info"
       className="flex h-full shrink-0 flex-col gap-3 overflow-y-auto p-2"
-      style={{ width: PANEL_WIDTH, background: "var(--gryt-neutral-2)", borderRadius: "var(--gryt-radius-lg)" }}
+      style={panelStyle}
     >
       {/* shrink-0: the card clips its overflow, so in this flex column it was squeezed and cut off instead of the panel scrolling. */}
       {fullCard && member && <div className="shrink-0"><MemberIdentityCard member={member} serverHost={host} inline /></div>}
@@ -353,6 +369,12 @@ export function DmPersonPanel({
           <Option icon={<PiMagnifyingGlassBold size={16} />} label="Search in this chat" onClick={onSearch} />
           <Option icon={<PiArchiveFill size={16} />} label="Import from Discord" onClick={onImport} />
           <NotificationsOption host={host} conversationId={conversation.conversation_id} />
+          <button type="button" onClick={() => setThemeOpen(true)} className={OPTION_CLASS}>
+            <span className="flex text-gryt-muted"><Palette weight="fill" size={16} /></span>
+            <span className="flex-1">Theme</span>
+            <span className="h-3.5 w-3.5 rounded-full" style={{ background: theme ? paint(dmThemeLook(theme, resolvedAppearance).sent) : "var(--gryt-accent-4)" }} />
+            <span className="text-xs text-gryt-muted">{dmThemeName(theme)}</span>
+          </button>
           {reencryptProgress && <Option icon={<PiLockFill size={16} />} label="Encrypting older messages" detail={`${reencryptProgress.done} of ${reencryptProgress.total}`} />}
         </div>
         {importSection}

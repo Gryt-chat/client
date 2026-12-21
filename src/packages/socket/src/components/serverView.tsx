@@ -1,3 +1,4 @@
+import { type DmTheme, parseDmTheme } from "@gryt/core";
 import { Avatar, Button, IconButton, Menu, Tooltip } from "@gryt/ui";
 import { useSFU } from "@gryt/voice";
 import { motion } from "motion/react";
@@ -450,6 +451,7 @@ export const ServerView = ({ dmSpace = false }: { dmSpace?: boolean }) => {
     updateGroup,
     addToGroup,
     leaveGroup,
+    setTheme: setDmTheme,
   } = useDirectMessages({
     socket: currentConnection,
     accessToken,
@@ -755,7 +757,15 @@ export const ServerView = ({ dmSpace = false }: { dmSpace?: boolean }) => {
       : undefined),
     [dmSpace, selectedDmId, directConversations],
   );
-  useDmThemeOverride(activeDm);
+  // The theme sheet's pick, worn before it's sent. Dropped once the stored theme changes.
+  const [themePreview, setThemePreview] = useState<{ id: string; theme: DmTheme | null } | null>(null);
+  const storedTheme = JSON.stringify(activeDm && "theme" in activeDm ? activeDm.theme : null);
+  useEffect(() => setThemePreview(null), [storedTheme]);
+  const themedDm = useMemo(
+    () => (activeDm && themePreview?.id === activeDm.conversation_id ? { ...activeDm, theme: themePreview.theme } : activeDm),
+    [activeDm, themePreview],
+  );
+  useDmThemeOverride(themedDm);
   const mlsSource = useMlsSource(viewingHost);
   const discordImport = useDiscordImport({
     host: viewingHost,
@@ -1872,9 +1882,13 @@ forumTags={activeDm ? [] : activeChannelForumTags}
                 />
               ) : (
                 <DmPersonPanel
+                  key={activeDm.conversation_id}
                   host={host}
                   member={memberListMap[activeDm.other.server_user_id]}
                   conversation={activeDm}
+                  theme={parseDmTheme(themedDm && "theme" in themedDm ? themedDm.theme : null)}
+                  onThemePreview={(theme) => setThemePreview({ id: activeDm.conversation_id, theme })}
+                  onThemeSend={(theme) => setDmTheme(activeDm.conversation_id, theme)}
                   pins={dmPins}
                   memberList={memberListMap}
                   onJump={(messageId) => setPendingJump({ conversationId: activeDm.conversation_id, messageId, nonce: Date.now() })}

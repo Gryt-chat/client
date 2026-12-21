@@ -7,13 +7,23 @@ import { toDate } from "./chatUtils";
 import type { MemberInfo } from "./MemberSidebar";
 import type { MessageMeta } from "./MessageRow";
 
-function systemEventOf(text: string): "joined" | "left" | "added" {
+function systemEventOf(text: string): "joined" | "left" | "added" | "theme" {
   if (/\bleft the server\b/.test(text)) return "left";
+  if (THEME_LINE.test(text)) return "theme";
   return ADDED_LINE.test(text) ? "added" : "joined";
 }
 
 /** A group's "Al added Sivert" line from the server (GRYT-1753): two mentions either side of "added". */
 export const ADDED_LINE = /^\[@(.+?)\]\(mention:([^)]+)\) added \[@(.+?)\]\(mention:([^)]+)\)$/;
+
+/** "Al changed the theme" or "Al removed the theme", posted by the server on dm:theme:set. */
+const THEME_LINE = /^\[@.+?\]\(mention:([^)]+)\) ((?:changed|removed) the theme)$/;
+
+/** The theme line, saying "You" for a change of your own, from any of your devices. */
+export function themeLineText(text: string, selfId: string | undefined): string {
+  const [, by, what] = THEME_LINE.exec(text) ?? [];
+  return by && by === selfId ? `You ${what}` : text;
+}
 
 export const GROUP_GAP_MS = 5 * 60 * 1000;
 export const SYSTEM_SENDER_ID = "system";
