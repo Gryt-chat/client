@@ -68,7 +68,16 @@ async function sendBanner(host: string, file: File | null): Promise<void> {
     body: file ? form : undefined,
   });
   if (r.status === 404) throw new Error("this server can't take a banner yet");
-  if (!r.ok) throw new Error((await r.text().catch(() => "")) || `HTTP ${r.status}`);
+  if (!r.ok) {
+    const body = await r.text().catch(() => "");
+    let message: unknown;
+    try {
+      message = (JSON.parse(body) as { message?: unknown } | null)?.message;
+    } catch {
+      message = undefined;
+    }
+    throw new Error(typeof message === "string" && message.trim() ? message.trim() : `the server refused it (HTTP ${r.status})`);
+  }
 }
 
 function bannerHint(videoHosts: number, allHosts: number): string {
