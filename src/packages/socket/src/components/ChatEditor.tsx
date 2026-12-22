@@ -530,10 +530,10 @@ export const ChatEditor = forwardRef<ChatEditorHandle, ChatEditorProps>(
       const { emoji, url, name } = entry;
       if (!emoji && !url) return;
       editorRef.current?.update(() => {
-        const nodes = emoji ? [$createTextNode(`${emoji} `)] : [$createEmojiNode(name, url ?? "", false), $createTextNode(" ")];
+        const nodes = emoji ? [$createTextNode(`${emoji} `)] : [$createEmojiNode(name, url ?? "", !!entry.external), $createTextNode(" ")];
         $replaceQuery((before) => emojiQueryAt(before, before.length)?.start ?? null, nodes);
       });
-      recordRecentEmoji(entry.name, entry.isCustom, serverHost);
+      if (!entry.external) recordRecentEmoji(entry.name, entry.isCustom, serverHost);
       setEmojiQuery(null);
     }, [serverHost]);
 
@@ -758,6 +758,7 @@ export const ChatEditor = forwardRef<ChatEditorHandle, ChatEditorProps>(
           onSelect={handleEmojiSelect}
           onClose={() => setEmojiQuery(null)}
           serverHost={serverHost}
+          withOtherServers={can("use_external_emojis")}
         />
         <MentionAutocomplete
           query={mentionQuery || ""}

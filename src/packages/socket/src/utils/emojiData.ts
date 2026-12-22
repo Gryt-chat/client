@@ -9,6 +9,8 @@ export interface EmojiEntry {
   url?: string;
   tags: string[];
   aliases: string[];
+  /** Another server's emoji, which goes out as its picture. */
+  external?: boolean;
 }
 
 export interface EmojiEntryWithCategory extends EmojiEntry {
@@ -79,7 +81,8 @@ export function getCustomEmojiUrl(serverHost: string, name: string, fileId: stri
   return `${getServerHttpBase(serverHost)}/api/emojis/img/${encodeURIComponent(name)}?v=${encodeURIComponent(fileId)}`;
 }
 
-export function setCustomEmojis(emojis: { name: string; file_id: string }[], serverHost: string): void {
+/** Stores a server's list without making it the open server's, so a background server can't replace it. */
+export function storeServerEmojis(emojis: { name: string; file_id: string }[], serverHost: string): EmojiEntry[] {
   const next = emojis.map((e) => ({
     name: e.name,
     emoji: null,
@@ -89,8 +92,27 @@ export function setCustomEmojis(emojis: { name: string; file_id: string }[], ser
     aliases: [],
   }));
   customEmojisByServer.set(serverHost, next);
-  customEmojisCache = next;
   emojiChangeListeners.forEach((fn) => fn());
+  return next;
+}
+
+export function setCustomEmojis(emojis: { name: string; file_id: string }[], serverHost: string): void {
+  customEmojisCache = storeServerEmojis(emojis, serverHost);
+  emojiChangeListeners.forEach((fn) => fn());
+}
+
+export function hasServerEmojis(serverHost: string): boolean {
+  return customEmojisByServer.has(serverHost);
+}
+
+export function searchOtherServersEmojis(query: string, serverHost: string | undefined, limit = 8): EmojiEntry[] {
+  const q = query.toLowerCase();
+  if (!q) return [];
+  const hits = getOtherServersEmojis(serverHost)
+    .flatMap(([, list]) => list)
+    .filter((e) => e.name.toLowerCase().includes(q))
+    .sort((a, b) => Number(!a.name.toLowerCase().startsWith(q)) - Number(!b.name.toLowerCase().startsWith(q)));
+  return hits.slice(0, limit).map((e) => ({ ...e, external: true }));
 }
 
 export function getCustomEmojis(serverHost?: string): EmojiEntry[] {

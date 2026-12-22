@@ -63,7 +63,7 @@ import { resendHistoryAsks } from "../mls/historyAsk";
 import { answerOwnAsk, attachServerMls, serverMlsOwnKey, serverMlsPinned, serverMlsReady, setMlsSenderName } from "../mls/serverMls";
 import type { Clients, ServerProfile } from "../types/clients";
 import { publishDmKey } from "../utils/dmKeys";
-import { fetchCustomEmojis, setCustomEmojis } from "../utils/emojiData";
+import { fetchCustomEmojis, hasServerEmojis, setCustomEmojis, storeServerEmojis } from "../utils/emojiData";
 import { setExternalEmojisAllowed } from "../utils/externalEmojiPolicy";
 import { firstTimeOnThisSocket } from "../utils/publishedOnce";
 import { handleRateLimitError } from "../utils/rateLimitHandler";
@@ -230,6 +230,8 @@ export function registerServerSocketEvents(socket: Socket, host: string, ctx: Se
     }
     // An older server says nothing, which reads as off.
     setExternalEmojisAllowed(host, data.server_info?.external_emojis === true);
+    // Other servers offer this one's emoji, so it's read on connect, not only once it's opened.
+    if (!hasServerEmojis(host)) fetchCustomEmojis(host).then((list) => { if (list) storeServerEmojis(list, host); });
     /* Where the sidebar arrives, and the layer deciding whether a message makes a
        noise has no other way to know a channel's folder. Before the join check. */
     if (Array.isArray(data.sidebar_items)) {
