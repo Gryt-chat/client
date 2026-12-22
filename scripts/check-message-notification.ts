@@ -4,8 +4,10 @@
  */
 
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
 const {
+  isThemeLine,
   mentionsMember,
   rememberPlacements,
   setGlobalLevel,
@@ -179,5 +181,17 @@ assert.equal(shouldNotifyForMessage(HOST, from("u2", DM), background(false)), fa
 assert.equal(shouldNotifyForMessage(HOST, naming("u2", DM), background(false, true)), false, "even when named");
 level(DM, null);
 assert.equal(shouldNotifyForMessage(HOST, from("u2", DM), background(false)), true);
+
+// ── A theme change shows in the DM and nowhere else ─────────────────────────
+const line = (text: string | null, sender = "system") => ({ sender_server_id: sender, text });
+assert.equal(isThemeLine(line("[@Al](mention:u2) changed the theme")), true);
+assert.equal(isThemeLine(line("[@A]l](mention:u2) removed the theme")), true);
+assert.equal(isThemeLine(line("[@Al](mention:u2) added [@Kari](mention:u3)")), false, "an add still notifies");
+assert.equal(isThemeLine(line("[@Al](mention:u2) changed the theme", "u2")), false, "a person typing it still notifies");
+assert.equal(isThemeLine(line(null)), false);
+for (const path of ["useChat.ts", "useSocketEvents.ts"]) {
+  const src = readFileSync(new URL(`../src/packages/socket/src/hooks/${path}`, import.meta.url), "utf8");
+  assert.match(src, /\|\| isThemeLine\(msg\)\) return;/, `${path} announces a theme change`);
+}
 
 console.log("message notification: ok");

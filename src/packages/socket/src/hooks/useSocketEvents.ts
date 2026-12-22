@@ -10,6 +10,7 @@ import {
   getSuppressEveryone,
   isSessionExpired,
   isSignedOut,
+  isThemeLine,
   markChannelUnread,
   markSignedOut,
   markThreadUnread,
@@ -452,7 +453,7 @@ export function useSocketEvents(sockets: Sockets, deps: SocketEventDeps) {
 
       socket.on("chat:new", (msg: BackgroundMessage) => {
         if (host === currentlyViewingServerRef.current?.host) return;
-        if (msg.mls_placeholder) return;
+        if (msg.mls_placeholder || isThemeLine(msg)) return;
         const myId = socket.id ? clientsRef.current[host]?.[socket.id]?.serverUserId : undefined;
         if (myId && msg.sender_server_id === myId) return;
         // Counted against the thread rather than the channel: both trackers were

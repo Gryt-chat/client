@@ -4,7 +4,7 @@ import toast from "react-hot-toast";
 import type { Socket } from "socket.io-client";
 
 import type { SealDecision } from "@/common";
-import { getOwnServerUserId, getServerAccessToken, getSuppressEveryone, getUploadsFileUrl, markChannelUnread, markThreadUnread, mentionsMember, shouldNotifyForMessage, useAccount, useUnreadBadge } from "@/common";
+import { getOwnServerUserId, getServerAccessToken, getSuppressEveryone, getUploadsFileUrl, isThemeLine, markChannelUnread, markThreadUnread, mentionsMember, shouldNotifyForMessage, useAccount, useUnreadBadge } from "@/common";
 import { showDesktopNotification } from "@/lib/desktopNotification";
 import { playNotificationSound } from "@/lib/notificationSound";
 import { MESSAGE_SOUNDS, resolveSound } from "@/lib/soundPresets";
@@ -500,7 +500,7 @@ export function useChat({
       }
       handleNewMessage(msg, activeConversationId, cacheKeyFor, setMessageCache, setChatMessages, deletedIdsRef.current);
       // Counted once decrypted instead: it's a system line standing in for one (GRYT-1517).
-      if (isMlsPlaceholder(msg)) return;
+      if (isMlsPlaceholder(msg) || isThemeLine(msg)) return;
 
       /* A thread reply is news about the thread. The store refuses to count the
          open thread rather than this clearing it: handler order is arbitrary. */
