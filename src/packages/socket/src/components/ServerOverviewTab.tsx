@@ -670,7 +670,7 @@ export function ServerOverviewTab({
             <span className="text-sm">Let members use custom emoji from their other servers</span>
           </div>
           <span className="text-xs text-gryt-muted" style={{ lineHeight: 1.4 }}>
-            Each one loads from the server it belongs to, so that server sees who reads it, and this server can't check what the picture shows.
+            Each one loads through this server, so the server it's from never sees who reads it. This server can't check what the picture shows.
           </span>
         </div>
       )}

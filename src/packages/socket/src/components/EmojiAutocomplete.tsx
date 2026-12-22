@@ -1,7 +1,8 @@
 import { UnicodeEmoji } from "@gryt/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { type EmojiEntry, getRecentEmojis, searchEmojis } from "../utils/emojiData";
+import { type EmojiEntry, getRecentEmojis, searchEmojis, searchOtherServersEmojis } from "../utils/emojiData";
+import { useExternalEmojisAllowed } from "../utils/externalEmojiPolicy";
 
 interface EmojiAutocompleteProps {
   query: string;
@@ -9,9 +10,11 @@ interface EmojiAutocompleteProps {
   onSelect: (entry: EmojiEntry) => void;
   onClose: () => void;
   serverHost?: string;
+  withOtherServers?: boolean;
 }
 
-export const EmojiAutocomplete = ({ query, visible, onSelect, onClose, serverHost }: EmojiAutocompleteProps) => {
+export const EmojiAutocomplete = ({ query, visible, onSelect, onClose, serverHost, withOtherServers = false }: EmojiAutocompleteProps) => {
+  const others = useExternalEmojisAllowed(serverHost) && withOtherServers;
   const [results, setResults] = useState<EmojiEntry[]>([]);
   const [isRecent, setIsRecent] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(0);
@@ -35,10 +38,12 @@ export const EmojiAutocomplete = ({ query, visible, onSelect, onClose, serverHos
       return;
     }
     const matched = searchEmojis(query);
-    setResults(matched);
+    const local = new Set(matched.filter((e) => e.isCustom).map((e) => e.name));
+    const foreign = others ? searchOtherServersEmojis(query, serverHost).filter((e) => !local.has(e.name)) : [];
+    setResults([...matched, ...foreign]);
     setIsRecent(false);
     setSelectedIndex(0);
-  }, [query, visible, serverHost]);
+  }, [query, visible, serverHost, others]);
 
   const handleKeyDown = useCallback(
     (e: KeyboardEvent) => {
