@@ -33,7 +33,7 @@ import type { ChatEditorHandle } from "./ChatEditor";
 import { ChatEditorBar } from "./ChatEditorBar";
 import { MessageSkeleton, WelcomeMessage } from "./ChatMessage";
 import type { ChatMessage } from "./chatUtils";
-import { buildMessageMap, buildMessageMetadata, getReplyPreview } from "./chatViewHelpers";
+import { buildMessageMap, buildMessageMetadata, getReplyPreview, SYSTEM_SENDER_ID } from "./chatViewHelpers";
 import { CloudWelcome } from "./CloudWelcome";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { DirectMessagePrivacyNotice } from "./DirectMessagePrivacyNotice";
@@ -615,7 +615,7 @@ export const ChatView = memo(({
     if (conversationKind !== "dm" || sealing?.kind !== "seal") return null;
     for (let i = chatMessages.length - 1; i >= 0; i--) {
       const message = chatMessages[i];
-      if (message.sender_server_id === currentUserId) continue;
+      if (message.sender_server_id === currentUserId || message.sender_server_id === SYSTEM_SENDER_ID) continue;
       return message.sealed || message.mls ? null : getSenderName(message);
     }
     return null;
