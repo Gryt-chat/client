@@ -317,6 +317,14 @@ export interface NotifiableMessage {
   sender_server_id?: string | null;
 }
 
+/** "Al changed the theme" or "Al removed the theme", posted by the server on dm:theme:set. */
+export const THEME_LINE = /^\[@.+?\]\(mention:([^)]+)\) ((?:changed|removed) the theme)$/;
+
+/** A theme change only shows in the DM: no unread, no badge, no sound. */
+export function isThemeLine(msg: { text?: string | null; sender_server_id?: string | null }): boolean {
+  return msg.sender_server_id === "system" && THEME_LINE.test(msg.text ?? "");
+}
+
 /** The server's own notices and webhook posts never record a mention, so they
     cannot name anybody here either. The same two strings as chatViewHelpers.ts. */
 function isPersonSender(sender: string | null | undefined): boolean {

@@ -1,3 +1,4 @@
+import { THEME_LINE } from "@/common";
 import { toPlainNotificationText } from "@/lib/desktopNotification";
 import type { ChannelName } from "@/lib/mentionTokens";
 
@@ -15,9 +16,6 @@ function systemEventOf(text: string): "joined" | "left" | "added" | "theme" {
 
 /** A group's "Al added Sivert" line from the server (GRYT-1753): two mentions either side of "added". */
 export const ADDED_LINE = /^\[@(.+?)\]\(mention:([^)]+)\) added \[@(.+?)\]\(mention:([^)]+)\)$/;
-
-/** "Al changed the theme" or "Al removed the theme", posted by the server on dm:theme:set. */
-const THEME_LINE = /^\[@.+?\]\(mention:([^)]+)\) ((?:changed|removed) the theme)$/;
 
 /** The theme line, saying "You" for a change of your own, from any of your devices. */
 export function themeLineText(text: string, selfId: string | undefined): string {
