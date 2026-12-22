@@ -97,6 +97,10 @@ export function getCustomEmojis(serverHost?: string): EmojiEntry[] {
   return serverHost ? (customEmojisByServer.get(serverHost) ?? EMPTY_CUSTOM_EMOJIS) : customEmojisCache;
 }
 
+export function hasServerEmojis(serverHost: string): boolean {
+  return customEmojisByServer.has(serverHost);
+}
+
 /** Custom emoji from every other server this device has loaded, by host. */
 export function getOtherServersEmojis(serverHost: string | undefined): [string, EmojiEntry[]][] {
   return [...customEmojisByServer].filter(([host, list]) => host !== serverHost && list.length > 0);
