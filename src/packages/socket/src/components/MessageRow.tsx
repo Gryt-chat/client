@@ -6,7 +6,7 @@ import { type CSSProperties, forwardRef, memo, type ReactNode, useCallback, useL
 import { type MessageStyle, useTheme } from "@/common";
 
 import { PiChatsTeardropFill, PiDoorOpenBold,PiPushPinFill, PiSignInBold } from "../../../../lib/icons";
-import { useCustomEmojiMap } from "../hooks/useCustomEmojiMap";
+import { useCustomEmojiMap, useServerEmojiMap } from "../hooks/useCustomEmojiMap";
 import { useServerPermissions } from "../hooks/usePermissions";
 import type { ThreadSummary } from "../hooks/useThreads";
 import { TINY_MAX_WIDTH } from "../lib/narrowLayout";
@@ -969,6 +969,7 @@ function MessageContent({
       )}
       <ReactionBadges
         reactions={m.reactions}
+        serverHost={serverHost}
         currentUserId={currentUserId}
         currentUserNickname={currentUserNickname}
         memberList={memberList}
@@ -983,6 +984,7 @@ function MessageContent({
 
 function ReactionBadges({
   reactions,
+  serverHost,
   currentUserId,
   currentUserNickname,
   memberList,
@@ -991,6 +993,7 @@ function ReactionBadges({
   alignRight,
 }: {
   reactions: Reaction[] | null | undefined;
+  serverHost: string | undefined;
   currentUserId: string | undefined;
   currentUserNickname: string | undefined;
   memberList?: Record<string, MemberInfo>;
@@ -999,7 +1002,7 @@ function ReactionBadges({
   onOpenPicker: (anchorEl?: HTMLElement) => void;
   alignRight?: boolean;
 }) {
-  const customEmojis = useCustomEmojiMap();
+  const { emojis: customEmojis, loaded: customEmojisLoaded } = useServerEmojiMap(serverHost);
   const hasReactions = reactions && reactions.length > 0;
   if (!hasReactions) return null;
 
@@ -1042,6 +1045,7 @@ function ReactionBadges({
                 who={usersLabel}
                 onToggle={onReaction ? () => onReaction(reaction.src) : undefined}
                 customEmojis={customEmojis}
+                customEmojisLoaded={customEmojisLoaded}
               />
             </motion.div>
           );

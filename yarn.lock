@@ -586,10 +586,10 @@
   resolved "https://registry.yarnpkg.com/@gryt/theme/-/theme-0.14.1.tgz#76640e35ce9afe656f4470c3b03915a9db51a066"
   integrity sha512-Tq16qRYHg+ZRjlMKSAEMoq2KOOQbckzkmWIWcK5yQm6GOzhntRETo2heje31gr/8eIcN1OXKQaaQqY5dIxswWA==
 
-"@gryt/ui@^0.58.0":
-  version "0.58.0"
-  resolved "https://registry.yarnpkg.com/@gryt/ui/-/ui-0.58.0.tgz#a00fa1c44bf17a0352328777fcdc2328ca0b640d"
-  integrity sha512-Pp1967thNgp6YaUBzddfVN5jRQw38BfRgORSAEswl/mAwvm7hmtbB+VHIJc2eq6p0lGGqHWfafg745+ZHgZpHA==
+"@gryt/ui@^0.59.0":
+  version "0.59.0"
+  resolved "https://registry.yarnpkg.com/@gryt/ui/-/ui-0.59.0.tgz#fde051e682d2fbf770873da6b313e2784235f2e7"
+  integrity sha512-a+aVB8ZOv5b1x4zinCWm66LoAiWD00Uv0kcnL+DsoCkPK5uzSHPpArbjcVs+oC57YiWf/U0XMjOt8PEe+c9LEQ==
   dependencies:
     "@base-ui/react" "^1.7.0"
     "@gryt/owl" "^0.9.0"
