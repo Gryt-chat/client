@@ -28,13 +28,13 @@ function block(text: string, opener: string, what: string) {
 /** The memo body as itself, so the rule runs rather than being read. */
 const body = block(view, "const peerInClear = useMemo(() => {", "the peerInClear memo");
 const decide = new Function(
-  "conversationKind", "sealing", "chatMessages", "currentUserId", "getSenderName",
+  "conversationKind", "sealing", "chatMessages", "currentUserId", "getSenderName", "SYSTEM_SENDER_ID",
   `return (() => ${body})();`,
 );
 
 const name = (m: { sender_nickname: string }) => m.sender_nickname;
 const run = (opts: { kind?: string; sealing?: object | null; messages?: object[] }) =>
-  decide(opts.kind ?? "dm", opts.sealing, opts.messages ?? [], "me", name);
+  decide(opts.kind ?? "dm", opts.sealing, opts.messages ?? [], "me", name, "system");
 
 const them = (sealed: boolean, id = "them") => ({ sender_server_id: id, sender_nickname: "Carlo", sealed });
 const mine = (sealed: boolean) => ({ sender_server_id: "me", sender_nickname: "Sivert", sealed });
@@ -57,6 +57,10 @@ assert.equal(run({ sealing: { kind: "seal" }, messages: [them(false), mine(false
    read our own unsealed message as evidence about them. */
 assert.equal(run({ sealing: { kind: "seal" }, messages: [them(true), mine(false)] }), null);
 assert.equal(run({ sealing: { kind: "seal" }, messages: [them(true), mine(false), mine(false)] }), null);
+
+// "Carlo changed the theme" is the server's line, not a message of theirs.
+assert.equal(run({ sealing: { kind: "seal" }, messages: [them(true), them(false, "system")] }), null);
+assert.equal(run({ sealing: { kind: "seal" }, messages: [them(false), them(false, "system")] }), "Carlo");
 
 // Nothing from them at all.
 assert.equal(run({ sealing: { kind: "seal" }, messages: [mine(true)] }), null);
