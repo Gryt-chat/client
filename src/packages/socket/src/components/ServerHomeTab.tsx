@@ -4,6 +4,7 @@ import type { Socket } from "socket.io-client";
 
 import { GeneratedServerIcon, getServerHttpBase } from "@/common";
 
+import { PiCameraFill } from "../../../../lib/icons";
 import type { CloudUsage } from "../../../../lib/useCloudUsage";
 import { useOpenInviteLink } from "../hooks/useOpenInviteLink";
 import { useSocketEvent } from "../hooks/useSocketEvent";
@@ -84,6 +85,7 @@ export function ServerHomeTab({
     if (!cloudUsage && canStorage) ask<StorageOverview>(socket, "storage:overview", {}).then(setStorage).catch(() => {});
   }, [socket, accessToken, cloudUsage, canRequests, canReports, canStorage]);
 
+  const icon = <Avatar size="large" className="h-16 w-16" src={`${getServerHttpBase(host)}/icon`} fallback={<GeneratedServerIcon seed={name || host} />} />;
   const online = members.filter((m) => m.status !== "offline").length;
   const needs = [
     waiting > 0 && { t: `${waiting} waiting to join`, v: "Let them in from Members", tab: "members", action: "Review" },
@@ -93,7 +95,16 @@ export function ServerHomeTab({
   return (
     <div className="flex flex-col gap-5 py-2">
       <div className="flex flex-wrap items-center gap-4">
-        <Avatar size="large" className="h-16 w-16" src={`${getServerHttpBase(host)}/icon`} fallback={<GeneratedServerIcon seed={name || host} />} />
+        {has("manage_server") ? (
+          <button type="button" aria-label="Change server icon" className="group relative cursor-pointer rounded-full" onClick={() => onGo("settings/profile")}>
+            {icon}
+            <span className="absolute inset-0 flex items-center justify-center rounded-full bg-black/50 text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+              <PiCameraFill size={24} />
+            </span>
+          </button>
+        ) : (
+          icon
+        )}
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="truncate text-2xl font-bold">{name}</span>
           <span className="truncate font-mono text-sm text-gryt-muted">{host}</span>

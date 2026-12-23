@@ -49,6 +49,13 @@ test("server settings at 1280px: no tab runs past the dialog", async ({ owner })
   }
 });
 
+test("the server icon on the overview opens Details", async ({ owner }) => {
+  const dialog = await openServerSettings(owner.page);
+  await dialog.getByRole("button", { name: "Change server icon" }).click();
+  await expect(dialog.getByRole("button", { name: "Details", exact: true })).toBeVisible();
+  await expect(dialog.getByPlaceholder("My Gryt Server")).toBeVisible();
+});
+
 test("server settings on a 390px phone: no tab runs past the dialog", async ({ newMember, freshServer }) => {
   test.skip(!!process.env.GRYT_E2E_SERVER, "needs a server of its own, and GRYT_E2E_SERVER gives one");
 
