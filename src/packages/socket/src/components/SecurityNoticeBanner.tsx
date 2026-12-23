@@ -47,7 +47,7 @@ export function SecurityNoticeBanner({
   hostedHere,
 }: {
   host: string;
-  serverInfo: { is_owner?: boolean; role?: string; version?: string } | undefined;
+  serverInfo: { is_owner?: boolean; role?: string; version?: string; engine?: string } | undefined;
   hostedHere: boolean;
 }) {
   const manages = managesServer(serverInfo);
@@ -57,7 +57,7 @@ export function SecurityNoticeBanner({
   const dismissed = useMemo(() => dismissedNotices(host, dismissals), [host, dismissals]);
 
   if (!manages) return null;
-  const notice = noticeForServer(notices, serverInfo?.version, dismissed);
+  const notice = noticeForServer(notices, serverInfo?.version, dismissed, serverInfo?.engine);
   if (!notice) return null;
 
   return (

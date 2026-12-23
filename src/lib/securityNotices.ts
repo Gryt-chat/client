@@ -76,10 +76,13 @@ export function noticeForServer(
   notices: SecurityNotice[],
   version: string | undefined,
   dismissed: ReadonlySet<string>,
+  engine?: string,
 ): ServerSecurityNotice | null {
   if (!isVersion(version)) return null;
 
-  const below = notices.filter((n) => n.surface === "server" && compareVersions(version, n.fixedIn) < 0);
+  // The Rust server counts its versions from 1.0, so this server's fixes say nothing about it.
+  const surface = engine === "rust" ? "server-rs" : "server";
+  const below = notices.filter((n) => n.surface === surface && compareVersions(version, n.fixedIn) < 0);
   const undismissed = below.filter((n) => !dismissed.has(n.id));
   if (undismissed.length === 0) return null;
 

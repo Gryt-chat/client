@@ -69,6 +69,13 @@ const shown = (list: object[], version: string | number | null | undefined, dism
 }
 
 {
+  const list = [notice("a", "1.12.1"), { ...notice("r", "1.0.6"), surface: "server-rs" }];
+  assert.deepEqual(noticeForServer(list, "1.0.4", NONE, "rust")?.ids, ["r"], "a Rust server was told about this server's fixes");
+  assert.equal(noticeForServer(list, "1.0.6", NONE, "rust"), null, "an up to date Rust server was told to update");
+  assert.deepEqual(noticeForServer(list, "1.0.4", NONE)?.ids, ["a"], "an old server was not told");
+}
+
+{
   const list = [notice("b", "2.4.0-beta.3")];
   assert.equal(shown(list, "2.4.0-beta.2")?.fixedIn, "2.4.0-beta.3", "beta.2 was not below beta.3");
   assert.equal(shown(list, "2.4.0-beta.3"), null, "the beta with the fix was told to update");

@@ -157,6 +157,8 @@ export type serverDetails = {
     plan_paused_at?: number;
     plan_deleted_at?: number;
     version?: string;
+    /** "rust" on the Rust server, whose versions are its own. Absent on this one. */
+    engine?: string;
     /**
      * Every plugin this server is running, and what each may do. All of them — an
      * operator cannot keep one off the list. Absent from a server too old to say.
