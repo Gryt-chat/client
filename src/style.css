@@ -2161,7 +2161,7 @@ body {
 }
 
 .whats-new-sponsor {
-  margin: 0;
+  margin: 0.625rem 0 0;
   font-size: 0.9rem;
   color: var(--gryt-neutral-12);
 }
