@@ -216,7 +216,7 @@ export function ServerSettingsModal() {
       label: "Settings",
       icon: PiGearFill,
       pages: [
-        { value: "profile", label: "Profile", content: <ServerOverviewTab section="profile"
+        { value: "profile", label: "Details", content: <ServerOverviewTab section="profile"
           host={host}
           socket={socket}
           accessToken={accessToken}
