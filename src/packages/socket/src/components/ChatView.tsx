@@ -81,12 +81,12 @@ function placeholderFor(s: {
 }
 
 /* The poster behind the header, with the words on frosted pills: 82% panel and a blur keeps 4.5:1 over pure white.
-   Radii nest inside the panel: 12 px in, then 8 px in. */
+   Radii nest inside the panel: 12 px in, then 4 px in. As tall as the plain header: its 28 px line, 12 px and the rule. */
 const STRIP_STYLE: React.CSSProperties = {
-  position: "relative", marginBottom: 16, padding: 8, borderRadius: "calc(var(--gryt-radius-xl) - 12px)",
+  position: "relative", marginBottom: 16, padding: 4, minHeight: 41, borderRadius: "calc(var(--gryt-radius-xl) - 12px)",
 };
 const PILL_STYLE: React.CSSProperties = {
-  position: "relative", minWidth: 0, padding: "6px 14px", borderRadius: "calc(var(--gryt-radius-xl) - 20px)",
+  position: "relative", minWidth: 0, padding: "2px 14px", borderRadius: "calc(var(--gryt-radius-xl) - 16px)",
   background: "color-mix(in oklab, var(--gryt-neutral-3) 82%, transparent)", backdropFilter: "blur(8px)",
 };
 

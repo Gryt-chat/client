@@ -5,7 +5,7 @@ import type { Socket } from "socket.io-client";
 import { getUploadsFileUrl, resolveAvatarSrc } from "@/common";
 import type { Channel } from "@/settings/src/types/server";
 
-import { PiFileFill, PiMagnifyingGlassBold, PiXBold } from "../../../../lib/icons";
+import { PiFileFill, PiInfoFill, PiMagnifyingGlassBold, PiXBold } from "../../../../lib/icons";
 import { type LocalConversation, useLocalDmSearch } from "../hooks/useLocalDmSearch";
 import { type MessageSearchHit, type SearchKind, useMessageSearch } from "../hooks/useMessageSearch";
 import { formatFileSize } from "../utils/formatFileSize";
@@ -202,8 +202,9 @@ export function SearchPanel({
     e.preventDefault();
   };
 
+  const isSystem = (hit: MessageSearchHit) => hit.sender_server_id === "system";
   const nameOf = (hit: MessageSearchHit) =>
-    memberList?.[hit.sender_server_id]?.nickname ?? hit.sender_display_name ?? "Someone";
+    memberList?.[hit.sender_server_id]?.nickname ?? hit.sender_display_name ?? (isSystem(hit) ? "System" : "Someone");
   const avatarOf = (hit: MessageSearchHit) => {
     const member = memberList?.[hit.sender_server_id];
     const uploaded = member?.avatarFileId ? getUploadsFileUrl(serverHost, member.avatarFileId, { thumb: true }) : undefined;
@@ -382,9 +383,9 @@ export function SearchPanel({
                     onMouseMove={() => setActive(i)}
                     onClick={() => open(hit)}
                   >
-                    {hit.file ? (
+                    {hit.file || isSystem(hit) ? (
                       <span className="flex h-8 w-8 shrink-0 items-center justify-center" style={{ borderRadius: "var(--gryt-radius-sm)", background: "var(--gryt-neutral-4)" }}>
-                        <PiFileFill size={16} style={{ color: "var(--gryt-accent-11)" }} />
+                        {hit.file ? <PiFileFill size={16} style={{ color: "var(--gryt-accent-11)" }} /> : <PiInfoFill size={16} style={{ color: "var(--gryt-accent-11)" }} />}
                       </span>
                     ) : (
                       <Avatar size="small" className="h-8 w-8 shrink-0 text-xs" fallback={nameOf(hit)[0]} src={avatarOf(hit)} />
