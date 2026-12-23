@@ -4,9 +4,9 @@ import toast from "react-hot-toast";
 
 import { bestSize, type Box, type Corner, type CropShape, initialBox, MAX_PICTURE_BYTES, MAX_PICTURE_PIXELS, moveBox, previewOf, renderCrop, resizeBox, scaleBox, smallCopy } from "./pictureCrop";
 
-const FRAME_W = 300, FRAME_H = 280;
-// Room around the picture, so a corner handle on its edge isn't cut off by the frame.
-const PAD = 10;
+const BESIDE_CARD = [300, 280];
+// With no card beside it the picture has the dialog to itself.
+const ALONE = [400, 400];
 const CORNERS: Corner[] = ["nw", "ne", "sw", "se"];
 const CORNER_LABEL: Record<Corner, string> = { nw: "top left", ne: "top right", sw: "bottom left", se: "bottom right" };
 
@@ -23,6 +23,7 @@ export function PictureCropDialog({ file, shape, onDone, preview }: { file: File
   const [busy, setBusy] = useState(false);
   const drag = useRef<{ corner: Corner | null; x: number; y: number } | null>(null);
   const a = shape.aspect;
+  const [frameW, frameH] = preview ? BESIDE_CARD : ALONE;
 
   useEffect(() => {
     setImg(null);
@@ -44,7 +45,7 @@ export function PictureCropDialog({ file, shape, onDone, preview }: { file: File
       const { naturalWidth: w, naturalHeight: h } = el;
       if (w * h > MAX_PICTURE_PIXELS) return refuse("That picture has too many pixels to open.");
       // The box would be too thin to see or grab.
-      if (Math.min(w, h * a) * Math.min((FRAME_W - 2 * PAD) / w, (FRAME_H - 2 * PAD) / h) < 24) return refuse("That picture is too narrow to frame.");
+      if (Math.min(w, h * a) * Math.min(frameW / w, frameH / h) < 24) return refuse("That picture is too narrow to frame.");
       setUrl(next);
       setImg(el);
       setSmall(smallCopy(el, 1200));
@@ -71,8 +72,7 @@ export function PictureCropDialog({ file, shape, onDone, preview }: { file: File
 
   const W = img?.naturalWidth ?? 1, H = img?.naturalHeight ?? 1;
   // The picture fits the frame whole; k turns its pixels into the frame's.
-  const k = Math.min((FRAME_W - 2 * PAD) / W, (FRAME_H - 2 * PAD) / H);
-  const left = (FRAME_W - W * k) / 2, top = (FRAME_H - H * k) / 2;
+  const k = Math.min(frameW / W, frameH / H);
   const min = Math.min(W, H * a) * 0.1;
 
   const start = (corner: Corner | null) => (e: React.PointerEvent) => {
@@ -112,7 +112,7 @@ export function PictureCropDialog({ file, shape, onDone, preview }: { file: File
     }
   };
 
-  const b = box && { x: left + box.x * k, y: top + box.y * k, w: box.w * k, h: (box.w / a) * k };
+  const b = box && { x: box.x * k, y: box.y * k, w: box.w * k, h: (box.w / a) * k };
   const hole = b && (shape.round
     ? `radial-gradient(circle at ${b.x + b.w / 2}px ${b.y + b.h / 2}px, transparent ${b.w / 2}px, rgba(10, 11, 15, 0.68) ${b.w / 2 + 1}px)`
     : undefined);
@@ -121,21 +121,28 @@ export function PictureCropDialog({ file, shape, onDone, preview }: { file: File
     <Dialog.Root open={!!file} onOpenChange={(open) => !open && onDone(null)}>
       <Dialog.Portal>
         <Dialog.Backdrop />
-        <Dialog.Popup className="flex w-[40rem] max-w-[calc(100vw-2rem)] flex-col gap-3 p-4">
+        <Dialog.Popup className={`flex ${preview ? "w-[40rem]" : "w-[27rem]"} max-w-[calc(100vw-2rem)] flex-col gap-3 p-4`}>
           <Dialog.Title className="text-lg">{shape.title}</Dialog.Title>
           <Dialog.Description className="text-xs text-gryt-muted">{shape.hint} {bestSize(shape)}</Dialog.Description>
-          <div className="flex flex-wrap items-start gap-4">
+          <div className={`flex flex-wrap items-start gap-4 ${preview ? "" : "justify-center"}`}>
             <div
-              className="relative shrink-0 touch-none overflow-hidden rounded-(--gryt-radius-lg) bg-gryt-surface select-none"
-              style={{ width: FRAME_W, height: FRAME_H }}
+              className="relative shrink-0 touch-none select-none"
+              style={{ width: W * k, height: H * k }}
               onPointerMove={move}
               onPointerUp={end}
               onPointerCancel={end}
             >
-              {url && <img src={url} alt="" draggable={false} className="pointer-events-none absolute max-w-none" style={{ left, top, width: W * k, height: H * k }} />}
+              {/* The shade is cut off at the picture; the corner handles stick out past it. */}
+              {url && b && (
+                <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+                  <img src={url} alt="" draggable={false} className="h-full w-full max-w-none" />
+                  {hole
+                    ? <div className="absolute inset-0" style={{ background: hole }} />
+                    : <div className="absolute" style={{ left: b.x, top: b.y, width: b.w, height: b.h, boxShadow: "0 0 0 9999px rgba(10, 11, 15, 0.68)" }} />}
+                </div>
+              )}
               {b && box && (
                 <>
-                  {hole && <div aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ background: hole }} />}
                   <div
                     role="slider"
                     tabIndex={0}
@@ -144,8 +151,7 @@ export function PictureCropDialog({ file, shape, onDone, preview }: { file: File
                     aria-valuemin={10}
                     aria-valuemax={100}
                     className="absolute cursor-move outline-offset-2 focus-visible:outline-2 focus-visible:outline-gryt-accent"
-                    // A wide box dims what's outside it with its own shadow; the round one has the gradient above.
-                    style={{ left: b.x, top: b.y, width: b.w, height: b.h, boxShadow: shape.round ? "inset 0 0 0 1px rgba(255, 255, 255, 0.55)" : "0 0 0 9999px rgba(10, 11, 15, 0.68), inset 0 0 0 2px rgba(255, 255, 255, 0.95)" }}
+                    style={{ left: b.x, top: b.y, width: b.w, height: b.h, boxShadow: shape.round ? "inset 0 0 0 1px rgba(255, 255, 255, 0.55)" : "inset 0 0 0 2px rgba(255, 255, 255, 0.95)" }}
                     onPointerDown={start(null)}
                     onDoubleClick={() => img && setBox(initialBox(W, H, a))}
                     onKeyDown={onKey}
@@ -156,7 +162,7 @@ export function PictureCropDialog({ file, shape, onDone, preview }: { file: File
                         key={c}
                         aria-hidden="true"
                         title={`Resize from the ${CORNER_LABEL[c]}`}
-                        className="absolute h-3.5 w-3.5 rounded-[3px] bg-white"
+                        className="absolute h-3.5 w-3.5 rounded-[3px] border border-[#0a0b0f59] bg-white"
                         style={{
                           left: c.endsWith("w") ? -7 : undefined, right: c.endsWith("e") ? -7 : undefined,
                           top: c.startsWith("n") ? -7 : undefined, bottom: c.startsWith("s") ? -7 : undefined,

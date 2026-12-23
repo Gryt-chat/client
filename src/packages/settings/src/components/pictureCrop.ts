@@ -20,8 +20,8 @@ export interface CropShape {
 /** 256 square: twice the biggest the app draws an avatar. */
 export const AVATAR_SHAPE: CropShape = { title: "Frame your picture", hint: "Drag the circle to move it, pull a corner to resize. The circle is what everyone sees.", aspect: 1, outW: 256, round: true, name: "avatar" };
 
-/** Rounded square like the server list draws it, at twice the size. */
-export const SERVER_ICON_SHAPE: CropShape = { title: "Frame the server picture", hint: "Drag the box to move it, pull a corner to resize. The box is what everyone sees.", aspect: 1, outW: 256, round: false, name: "server-icon" };
+/** Framed with a circle, as most themes draw it. The whole square is kept. */
+export const SERVER_ICON_SHAPE: CropShape = { title: "Frame the server picture", hint: "Drag the circle to move it, pull a corner to resize. Some themes show the whole square.", aspect: 1, outW: 256, round: true, name: "server-icon" };
 
 /** The size the crop is saved at, so a smaller picture comes out blurry. */
 export const bestSize = (s: CropShape) => `Best at ${s.outW} × ${Math.round(s.outW / s.aspect)} px or bigger.`;
