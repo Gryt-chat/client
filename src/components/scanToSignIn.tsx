@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { useLinkDevice } from "../lib/pairing/useLinkDevice";
 import { QrCode } from "./linkDevice";
+import { CopyCode } from "./pairingParts";
 
 const SCANNED = new Set(["comparing", "signing_in", "joining", "linked", "done"]);
 
@@ -69,6 +70,7 @@ export function ScanToSignIn({ onScanned }: { onScanned?: () => void }) {
             No camera? Type <code className="font-mono text-gryt-text select-all">{state.code}</code> in Link a device.
           </span>
         )}
+        {state?.phase === "showing" && <div className="mt-1"><CopyCode code={state.code} size="small" /></div>}
       </div>
     </div>
   );
