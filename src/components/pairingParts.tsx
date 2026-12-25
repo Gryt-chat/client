@@ -1,8 +1,9 @@
 import type { PairingEmoji } from "@gryt/crypto";
-import { Spinner } from "@gryt/ui";
-import type { ReactNode } from "react";
+import { Button, Spinner } from "@gryt/ui";
+import { type ReactNode, useState } from "react";
+import toast from "react-hot-toast";
 
-import { PiCheckCircleFill } from "../lib/icons";
+import { PiCheckBold, PiCheckCircleFill, PiCopyFill } from "../lib/icons";
 
 /* Shared by both sides of linking a device (GRYT-1484), so the two screens being compared
    draw the emoji the same way. */
@@ -17,6 +18,24 @@ export function EmojiRow({ emoji }: { emoji: readonly PairingEmoji[] }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+/** The main button under a link code, for typing it on a device you can paste on. */
+export function CopyCode({ code, size, className }: { code: string; size?: "small" | "large"; className?: string }) {
+  const [copied, setCopied] = useState<string | null>(null);
+  const done = copied === code;
+  return (
+    <Button
+      size={size}
+      className={className}
+      onClick={() => {
+        navigator.clipboard.writeText(code).then(() => setCopied(code)).catch(() => toast.error("Could not copy"));
+      }}
+    >
+      {done ? <PiCheckBold size={18} /> : <PiCopyFill size={18} />}
+      <span aria-live="polite">{done ? "Copied" : "Copy code"}</span>
+    </Button>
   );
 }
 

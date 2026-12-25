@@ -1,17 +1,18 @@
 import { foreignKeyDay, keyBookId } from "@gryt/core";
-import { Alert, Button, Dialog, Spinner, TextField } from "@gryt/ui";
+import { Alert, Button, Dialog, IconButton, TextField } from "@gryt/ui";
 import { Key as PiKey, Warning } from "@phosphor-icons/react";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import toast from "react-hot-toast";
 
 import { accountKeyCall, accountKeyThumbprint, clearIdentityCertificate, fetchKeyBook, getCertificateSub, getValidCertificate, restoreIdentityFromWords, useAccount } from "@/common";
 
 import { getGrytConfig } from "../config";
 import { getElectronAPI } from "../lib/electron";
+import { PiX } from "../lib/icons";
 import { useApproveDevice } from "../lib/pairing/useApproveDevice";
 import { useLinkDevice } from "../lib/pairing/useLinkDevice";
 import { openUserSettings } from "../packages/socket/src/utils/openUserSettings";
-import { QrCode } from "./linkDevice";
+import { LinkCode } from "./linkDevice";
 
 /**
  * Signing in needs a device that already has your key (GRYT-2016): this one doesn't, so it's linked,
@@ -119,41 +120,30 @@ export function SignInApproval() {
         <Dialog.Portal>
           <Dialog.Backdrop />
           <Dialog.Popup className="w-[28rem] max-w-[calc(100vw-2rem)] max-h-[calc(100dvh-2rem)] overflow-y-auto">
-            <Dialog.Title>Approve this device</Dialog.Title>
+            <Dialog.Close className="absolute top-3 right-3" render={<IconButton size="small" aria-label="Later" />}>
+              <PiX size={16} />
+            </Dialog.Close>
+            <Dialog.Title className="pr-10">{words === null ? "Where is Gryt open?" : "Other ways"}</Dialog.Title>
             <div className="mt-3 flex flex-col gap-4 text-sm">
-              <div className="flex flex-col gap-1">
-                <p className="m-0 text-gryt-muted">Gryt now uses one encryption key for all your devices. Your other devices may already show a prompt. If not:</p>
-                <ol className="m-0 list-decimal pl-5" style={{ lineHeight: 1.7 }}>
-                  <li>Open Gryt on one of your other devices.</li>
-                  <li>Go to Settings › Your devices › Link a device.</li>
-                  <li>Type the code below, and check the pictures match.</li>
-                </ol>
-              </div>
-              <ApproveCode />
-              <p className="m-0 text-xs text-gryt-muted">Nothing on this device is deleted. Servers and calls work while you wait. Only your DMs wait for this.</p>
               {needed?.resetAt && (
                 <Alert severity="info">
                   This device gets in on {new Date(needed.resetAt).toLocaleDateString()}, unless one of your devices stops it.
                 </Alert>
               )}
-              {words !== null && (
-                <div className="flex flex-col gap-2 rounded-md border border-gryt-border p-3">
+              {words === null ? (
+                <ApproveCode otherWays={<Button size="xsmall" tone="neutral" onClick={() => setWords("")}>Other ways</Button>} />
+              ) : (
+                <div className="flex flex-col gap-3">
                   <TextField type="password" label="Your 24 words" autoComplete="current-password" placeholder="word word word …" value={words} onChange={(e) => setWords(e.target.value)} />
                   <div className="flex flex-wrap items-center gap-2">
                     <Button size="small" onClick={() => void restore()}>{busy ? "Checking…" : "Use these words"}</Button>
-                    <Button size="small" tone="neutral" onClick={() => setWords(null)}>Cancel</Button>
+                    <Button size="small" tone="neutral" onClick={() => setWords(null)}>Back</Button>
                     {!needed?.resetAt && (
                       <button type="button" className="gryt-link ml-auto text-xs" onClick={() => void reset()}>I&rsquo;ve lost every device</button>
                     )}
                   </div>
                 </div>
               )}
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                {words === null ? (
-                  <button type="button" className="gryt-link text-xs" onClick={() => setWords("")}>No other device? Use your 24 words</button>
-                ) : <span />}
-                <Button tone="neutral" onClick={() => setNeeded(null)}>Later</Button>
-              </div>
             </div>
           </Dialog.Popup>
         </Dialog.Portal>
@@ -253,7 +243,7 @@ export function SignInApproval() {
 const SCANNED = new Set(["comparing", "signing_in", "joining", "linked", "done"]);
 
 /** The link code in place, as on the welcome screen; once it's typed, the link dialog takes over. */
-function ApproveCode() {
+function ApproveCode({ otherWays }: { otherWays: ReactNode }) {
   const { state, open, startInline, stopInline, reveal } = useLinkDevice();
   const [needsWarning, setNeedsWarning] = useState(false);
 
@@ -269,28 +259,7 @@ function ApproveCode() {
 
   if (needsWarning) return <Button onClick={open}>Show the code</Button>;
 
-  return (
-    <>
-      <div className="flex flex-col items-center gap-2 rounded-[var(--gryt-radius-md)] bg-gryt-bg p-5" role="status">
-        {state?.phase === "showing" && (
-          <code className="font-mono text-[34px] tracking-[0.2em] text-gryt-text select-all" aria-label="Code to type">{state.code}</code>
-        )}
-        {state?.phase === "ended" && (
-          <Button size="small" tone="neutral" onClick={() => setNeedsWarning(!startInline())}>Get a new code</Button>
-        )}
-        {state?.phase !== "showing" && state?.phase !== "ended" && <Spinner />}
-        <span className="text-xs text-gryt-muted">Waiting for your other device…</span>
-      </div>
-      {state?.phase === "showing" && (
-        <details className="text-sm">
-          <summary className="gryt-link cursor-pointer list-none text-xs [&::-webkit-details-marker]:hidden">Approving from your phone? Show a QR code</summary>
-          <div className="mt-3 flex justify-center">
-            <QrCode text={`gryt://link?p=${encodeURIComponent(state.qr)}`} />
-          </div>
-        </details>
-      )}
-    </>
-  );
+  return <LinkCode state={state} again={() => setNeedsWarning(!startInline())} otherWays={otherWays} />;
 }
 
 /** A key none of your devices made, once per key. The first look only remembers what's there. */
