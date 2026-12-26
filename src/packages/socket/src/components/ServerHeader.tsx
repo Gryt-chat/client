@@ -5,6 +5,7 @@ import { NotificationLevelMenu } from "@/common";
 
 import { DiscordLogo,PiBellFill, PiCaretDownFill, PiCopySimpleBold, PiDoorOpenBold, PiFolderFill, PiGearSixFill, PiHardDrivesFill, PiHashBold, PiLinkSimpleBold, PiMinusCircleFill, PiPuzzlePieceFill, PiUserPlusFill } from "../../../../lib/icons";
 import { useOpenInviteLink } from "../hooks/useOpenInviteLink";
+import { useSockets } from "../hooks/useSockets";
 import { MarkAsReadItem } from "./MarkAsReadItem";
 
 /** "Friday LAN" → "FL": the first letter of the first two words. */
@@ -37,8 +38,7 @@ export const ServerHeader = ({
   /** For "Copy server address". Absent hides that item rather than copying "". */
   serverHost?: string;
   /**
-   * One of the two ways out. Removing is local and keeps the membership;
-   * leaving ends it. GRYT-988.
+   * An owner can only take the server off the sidebar; anyone else leaves (GRYT-2744).
    */
   onLeave: (mode: "remove" | "leave") => void;
   onCreateChannel?: () => void;
@@ -58,6 +58,8 @@ export const ServerHeader = ({
   const canManage = role === "owner" || role === "admin";
   /* Everyone's, not just managers': on a server anyone can join, sharing it gives nothing away. */
   const openInvite = useOpenInviteLink(serverHost);
+  const { serverDetailsList } = useSockets();
+  const isOwner = !!serverHost && serverDetailsList[serverHost]?.server_info?.is_owner === true;
 
   const copyHost = async () => {
     if (!serverHost) return;
@@ -178,14 +180,17 @@ export const ServerHeader = ({
                   Plugins
                 </Menu.Item>
               )}
-              <Menu.Item onClick={() => onLeave("remove")}>
-                <PiMinusCircleFill size={16} />
-                Remove from sidebar
-              </Menu.Item>
-              <Menu.Item className="text-gryt-danger" onClick={() => onLeave("leave")}>
-                <PiDoorOpenBold size={16} />
-                Leave server
-              </Menu.Item>
+              {isOwner ? (
+                <Menu.Item onClick={() => onLeave("remove")}>
+                  <PiMinusCircleFill size={16} />
+                  Remove from sidebar
+                </Menu.Item>
+              ) : (
+                <Menu.Item className="text-gryt-danger" onClick={() => onLeave("leave")}>
+                  <PiDoorOpenBold size={16} />
+                  Leave server
+                </Menu.Item>
+              )}
             </Menu.Popup>
           </Menu.Positioner>
         </Menu.Portal>

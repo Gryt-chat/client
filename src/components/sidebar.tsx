@@ -453,6 +453,7 @@ function ServerItem({
   useSyncExternalStore(subscribeToPrefs, getStoredSnapshot, getStoredSnapshot);
   const { canClaim, claim } = useIdentityClaim();
   const openInvite = useOpenInviteLink(host);
+  const isOwner = serverDetailsList[host]?.server_info?.is_owner === true;
   const [doctorOpen, setDoctorOpen] = useState(false);
   const [mergeOpen, setMergeOpen] = useState(false);
   // No entry yet is not the same as down: a server added a moment ago has no
@@ -702,24 +703,12 @@ function ServerItem({
               </ContextMenu.Item>
             )}
             <ContextMenu.Separator />
-            {/* Two different things, and they used to be one. Removing takes
-                the entry out of the rail and leaves the membership alone, which
-                is what somebody wants for a server they own but do not sit in.
-                Leaving ends the membership. GRYT-988. */}
+            {/* An owner can't leave their own server, so theirs only goes off the sidebar (GRYT-2744). */}
             <ContextMenu.Item
-              onClick={() => {
-                setShowRemoveServer({ host, mode: "remove" });
-              }}
+              className={isOwner ? undefined : "text-gryt-danger"}
+              onClick={() => setShowRemoveServer({ host, mode: isOwner ? "remove" : "leave" })}
             >
-              Remove from sidebar
-            </ContextMenu.Item>
-            <ContextMenu.Item
-              className="text-gryt-danger"
-              onClick={() => {
-                setShowRemoveServer({ host, mode: "leave" });
-              }}
-            >
-              Leave server
+              {isOwner ? "Remove from sidebar" : "Leave server"}
             </ContextMenu.Item>
             <ContextMenu.Separator />
             {/* The address rather than an id: it is what identifies a Gryt
