@@ -1,5 +1,8 @@
-/** The picker's footer. Only Windows captures per process, and only for a window rather than a screen. */
+/** The picker's footer. Describe the scope of sound before capture starts. */
 export function shareSoundHint(platform: string, picksScreen: boolean): string {
+  if (platform === "darwin" && !picksScreen) {
+    return "Sound includes other tabs and windows of each selected app. Mute anything you don’t want to share.";
+  }
   const lead = "Click more than one to share several windows. Each picked window sets its own quality and sound";
   if (platform === "win32" && !picksScreen) return `${lead}, and sound only ever comes from the windows you pick.`;
   return `${lead}. Sound comes from everything playing on this computer except Gryt.`;
