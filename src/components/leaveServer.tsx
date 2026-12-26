@@ -1,6 +1,8 @@
 import { Button, Dialog } from "@gryt/ui";
 
-import { useServerManagement, useSockets } from "@/socket";
+import { useDirectory, useServerManagement, useSockets } from "@/socket";
+
+import { leaveDmsLine } from "../lib/leaveDms";
 
 /**
  * Confirms one of the two ways out of a server. Removing is local and reversible;
@@ -10,6 +12,7 @@ export function LeaveServer() {
   const { removeServer, showRemoveServer, setShowRemoveServer, servers } =
     useServerManagement();
   const { leaveServer } = useSockets();
+  const directory = useDirectory();
 
   function close() {
     setShowRemoveServer(null);
@@ -28,6 +31,7 @@ export function LeaveServer() {
   const host = showRemoveServer?.host;
   const name = (host && servers[host]?.name) || host;
   const leaving = showRemoveServer?.mode === "leave";
+  const dms = leaving && leaveDmsLine(directory.filter((e) => e.host === host).map((e) => e.conversation));
 
   return (
     /* Dismissing this is a cancel. The dialog it replaces had no onOpenChange, so
@@ -60,6 +64,7 @@ export function LeaveServer() {
               </>
             )}
           </Dialog.Description>
+          {dms && <p className="mt-2 text-sm">{dms}</p>}
 
           <Dialog.Footer className="flex-wrap">
             <Button tone="ghost" onClick={close}>

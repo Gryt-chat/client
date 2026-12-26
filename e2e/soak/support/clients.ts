@@ -281,7 +281,10 @@ async function leaveCall(page: Page): Promise<void> {
 async function leaveServer(page: Page, host: string): Promise<void> {
   if (!(await channelComposer(page).isVisible())) return;
   await page.getByRole("button", { name: "Server menu" }).click();
-  await page.getByRole("menuitem", { name: "Leave server" }).click();
+  const way = page.getByRole("menuitem", { name: /^(Leave server|Remove from sidebar)$/ });
+  await expect(way).toBeVisible();
+  if ((await way.textContent())?.includes("Remove")) return;
+  await way.click();
   await page.getByRole("dialog").getByRole("button", { name: "Leave server" }).click();
   const escaped = host.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   await expect(page.getByText(new RegExp(`^Left ${escaped}$|You own this server`))).toBeVisible();
