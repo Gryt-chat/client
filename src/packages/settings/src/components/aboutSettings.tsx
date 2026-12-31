@@ -365,7 +365,7 @@ export function AboutSettings() {
             target="_blank"
             rel="noopener noreferrer"
           >
-            AGPL-3.0-or-later
+            PolyForm Noncommercial 1.0.0
           </a>
         </span>
         {/* Beside the licence rather than as buttons below. These are the same

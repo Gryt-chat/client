@@ -1,6 +1,6 @@
 # Where these sounds come from
 
-These sound files are **not** under Gryt's AGPL licence. They come from
+These sound files are **not** under Gryt's licence. They come from
 [Pixabay](https://pixabay.com) and are used under the
 [Pixabay Content License](https://pixabay.com/service/license-summary/), which
 lets Gryt use and change them without credit, and doesn't let anyone pass them on

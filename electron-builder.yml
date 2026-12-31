@@ -155,7 +155,7 @@ linux:
   description: "Gryt Chat — real-time voice chat desktop client"
   desktop:
     entry:
-      X-AppImage-Payload-License: "AGPL-3.0-or-later"
+      X-AppImage-Payload-License: "PolyForm-Noncommercial-1.0.0"
 
 rpm:
   # Named for Fedora, not guessed. electron-builder derives rpm dependencies

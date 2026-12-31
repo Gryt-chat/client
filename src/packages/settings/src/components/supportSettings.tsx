@@ -15,7 +15,7 @@ export function SupportSettings() {
       <h2 className="text-lg">Support Gryt</h2>
 
       <span className="text-sm text-gryt-muted">
-        Gryt is free and open source. Stars, sponsors and donations help keep it going.
+        Gryt is free for personal use, and its code is public. Stars, sponsors and donations help keep it going.
       </span>
 
       <Surface className="p-4">
