@@ -35,6 +35,7 @@ import { CallStatsRecorder } from "./components/callStatsRecorder";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { GameDetectPrompt } from "./components/gameDetectPrompt";
 import { GlobalLightbox } from "./components/GlobalLightbox";
+import { GrytrsMove } from "./components/grytrsMove";
 import { IdentityClaimPrompt } from "./components/identityClaimPrompt";
 import { LeaveServer } from "./components/leaveServer";
 import { LinkDeviceDialog } from "./components/linkDevice";
@@ -187,6 +188,7 @@ export function App() {
           <SignInApproval />
           <FriendRequestDialog />
           <ApproveDeviceDialog />
+          <GrytrsMove />
           <AddNewServer showAddServer={showAddServer} setShowAddServer={setShowAddServer} />
           <LeaveServer />
           <DeviceSwitchModal />

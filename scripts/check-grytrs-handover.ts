@@ -10,6 +10,7 @@ import {
   type FromGrytRS,
   globalForGrytRS,
   grytrsAtLeast,
+  type HandoverResult,
   type HandoverRun,
   historyBatches,
   MIN_GRYTRS_FOR_HANDOVER,
@@ -19,6 +20,7 @@ import {
   serversWithoutGrytRS,
   userForGrytRS,
 } from "../src/lib/pairing/grytrsLines.ts";
+import { furthestStep, lastPageFacts, moveOutcome, moveSteps, startBlockers, STARTS_MOVE, STOPPED } from "../src/lib/pairing/grytrsMoveWords.ts";
 
 let failures = 0;
 function check(name: string, run: () => void) {
@@ -211,6 +213,18 @@ const runs: [string, () => Promise<void>][] = [
     assert.deepEqual(await runHandover(run), { kind: "not_in_dms", servers: ["b.example"] });
     stayed(fake);
   }],
+  ["a host GrytRS called full comes back as full, the rest as missing", async () => {
+    const signedIn = (host: string, ok: boolean) => ({ host, signedIn: ok });
+    const only: Line = { t: "confirmed", servers: [signedIn("a.example", true), signedIn("b.example", false)], history: 0 };
+    const full = fakeRun([hello, { t: "saved", case: "fresh" }, ...devices("a.example"), { t: "full", host: "b.example" }, only]);
+    assert.deepEqual(await runHandover(full.run), { kind: "not_joined", full: ["b.example"], missing: [] });
+    stayed(full.fake);
+    const lost = fakeRun([hello, { t: "saved", case: "fresh" }, ...devices(...HOSTS), only]);
+    assert.deepEqual(await runHandover(lost.run), { kind: "not_joined", full: [], missing: ["b.example"] });
+    const both: Line = { t: "confirmed", servers: [signedIn("a.example", false), signedIn("b.example", false)], history: 0 };
+    const mixed = fakeRun([hello, { t: "saved", case: "fresh" }, ...devices("a.example"), { t: "full", host: "b.example" }, both]);
+    assert.deepEqual(await runHandover(mixed.run), { kind: "not_joined", full: ["b.example"], missing: ["a.example"] });
+  }],
   ["the same identity with no device lines keeps Electron", async () => {
     const { run, fake } = fakeRun([hello, { t: "saved", case: "same" }, confirmed()]);
     assert.deepEqual(await runHandover(run), { kind: "not_in_dms", servers: HOSTS });
@@ -262,7 +276,7 @@ const runs: [string, () => Promise<void>][] = [
   }],
   ["a confirmed that repeats one host in place of another keeps Electron", async () => {
     const { run, fake } = fakeRun([hello, { t: "saved", case: "fresh" }, ...devices(...HOSTS), confirmed(["a.example", "a.example"])]);
-    assert.deepEqual(await runHandover(run), { kind: "failed", reason: "not_signed_in" });
+    assert.deepEqual(await runHandover(run), { kind: "not_joined", full: [], missing: ["b.example"] });
     stayed(fake);
   }],
   ["GrytRS going away while retiring stops there and says what was retired", async () => {
@@ -290,6 +304,109 @@ for (const [name, run] of runs) {
     console.error(`  FAIL  ${name}\n        ${err instanceof Error ? err.message : String(err)}`);
   }
 }
+
+console.log("grytrs move screens");
+
+const REASONS = [
+  "unavailable", "not_installed", "grytrs_too_old", "not_started", "no_hello", "closed", "timeout",
+  "newer_protocol", "bad_envelope", "storage", "sign_in_failed",
+];
+const failedAs = (reason: string) => moveOutcome({ kind: "failed", reason });
+
+check("every result kind has its own screen", () => {
+  const results: HandoverResult[] = [
+    { kind: "moved" },
+    { kind: "needs_second_account" },
+    { kind: "not_in_dms", servers: ["a.example"] },
+    { kind: "not_joined", full: ["a.example"], missing: [] },
+    { kind: "not_joined", full: [], missing: ["a.example"] },
+    { kind: "retired_without_grytrs", retired: ["a.example"] },
+  ];
+  for (const r of results) assert.notEqual(moveOutcome(r).title, STOPPED.title, r.kind);
+});
+
+check("every failure reason either side sends has its own screen", () => {
+  const titles = REASONS.map((r) => failedAs(r).title);
+  for (const [i, t] of titles.entries()) assert.notEqual(t, STOPPED.title, REASONS[i]);
+  assert.equal(new Set(titles).size, titles.length, "no two reasons share a screen");
+});
+
+check("an unknown kind or reason falls back to Try again", () => {
+  assert.deepEqual(moveOutcome(JSON.parse('{"kind":"later"}') as HandoverResult), STOPPED);
+  assert.deepEqual(moveOutcome(JSON.parse("null") as HandoverResult), STOPPED);
+  for (const r of ["other", "weird", "toString", "__proto__"]) assert.deepEqual(failedAs(r), STOPPED, r);
+  assert.deepEqual(moveOutcome({ kind: "not_joined", full: [], missing: [] }), STOPPED);
+  assert.ok(STOPPED.actions.includes("retry"));
+});
+
+check("failures offer Try again and say this app keeps working, except once it retired somewhere", () => {
+  for (const o of [...REASONS.filter((r) => r !== "unavailable").map(failedAs), moveOutcome({ kind: "not_in_dms", servers: ["a"] })]) {
+    assert.ok(o.actions.includes("retry"), o.title);
+    assert.match(o.body, /keeps working/, o.title);
+  }
+  const retired = moveOutcome({ kind: "retired_without_grytrs", retired: ["a"] });
+  assert.ok(retired.actions.includes("retry"));
+  assert.doesNotMatch(retired.body, /keeps working/);
+});
+
+check("another identity asks about a second account, and moved offers nothing", () => {
+  for (const o of [moveOutcome({ kind: "needs_second_account" }), failedAs("other_identity")]) assert.deepEqual(o.actions, ["second_account", "cancel"]);
+  assert.deepEqual(moveOutcome({ kind: "moved" }).actions, []);
+  assert.equal(moveOutcome({ kind: "moved" }).tone, "success");
+});
+
+const names: Record<string, string> = { "a.example": "Friends", "b.example": "LAN party" };
+const nameOf = (h: string) => names[h] ?? h;
+
+check("only a full server gets the device-cap text and Your devices", () => {
+  const full = moveOutcome({ kind: "not_joined", full: ["a.example"], missing: [] }, nameOf);
+  assert.match(full.body, /^Friends has no room for another of your devices\./);
+  assert.ok(full.actions.includes("your_devices"));
+  const missing = moveOutcome({ kind: "not_joined", full: [], missing: ["b.example"] }, nameOf);
+  assert.match(missing.body, /^The new Gryt couldn't join LAN party\. Try again in a bit\./);
+  assert.doesNotMatch(missing.body, /no room/);
+  assert.ok(!missing.actions.includes("your_devices"));
+  const both = moveOutcome({ kind: "not_joined", full: ["a.example"], missing: ["b.example"] }, nameOf);
+  assert.match(both.body, /^Friends has no room .* The new Gryt also couldn't join LAN party\. This app keeps working\.$/);
+  assert.ok(both.actions.includes("your_devices") && both.actions.includes("retry"));
+  assert.match(moveOutcome({ kind: "not_joined", full: HOSTS, missing: [] }, nameOf).body, /^Friends and LAN party have no room/);
+});
+
+check("a Mac is sent to download the new Gryt rather than told to check its connection", () => {
+  const mac = moveOutcome({ kind: "failed", reason: "not_installed" }, nameOf, "mac");
+  assert.ok(mac.actions.includes("download"));
+  assert.doesNotMatch(mac.body, /internet/);
+  assert.match(failedAs("not_installed").body, /internet/);
+  assert.ok(!lastPageFacts("mac").some((f) => /installed/.test(f)), "a Mac isn't promised an install");
+  assert.ok(lastPageFacts("windows").some((f) => /installed/.test(f)));
+});
+
+check("a call, or a Mac without the new Gryt, blocks every way of starting the move", () => {
+  assert.deepEqual(startBlockers({ inCall: false, platform: "windows", grytrsFound: null }), []);
+  assert.deepEqual(startBlockers({ inCall: true, platform: "windows", grytrsFound: null }), ["call"]);
+  assert.deepEqual(startBlockers({ inCall: false, platform: "mac", grytrsFound: false }), ["install"]);
+  assert.deepEqual(startBlockers({ inCall: false, platform: "mac", grytrsFound: null }), ["install"], "not until the check says it's there");
+  assert.deepEqual(startBlockers({ inCall: false, platform: "mac", grytrsFound: true }), []);
+  assert.deepEqual([...STARTS_MOVE].sort(), ["retry", "second_account"]);
+});
+
+check("screens name servers rather than hosts", () => {
+  const o = moveOutcome({ kind: "not_in_dms", servers: ["a.example", "b.example"] }, nameOf);
+  assert.match(o.body, /on Friends and LAN party\./);
+});
+
+check("progress only moves forward, and skips steps that don't apply", () => {
+  assert.equal(furthestStep("adding", "history"), "adding");
+  assert.equal(furthestStep("signing_in", "history"), "history");
+  assert.equal(furthestStep("history", "signing_in"), "history", "sign-in comes before history");
+  assert.equal(furthestStep(null, "starting"), "starting");
+  const steps = moveSteps("history", false, false);
+  assert.equal(steps.length, 5, "no install row, no sign-in row");
+  assert.deepEqual(steps.map((s) => s.state), ["done", "done", "busy", "todo", "todo"]);
+  assert.deepEqual(moveSteps("history", false, true).map((s) => s.state), ["done", "done", "done", "busy", "todo", "todo"]);
+  assert.equal(moveSteps(null, true, true)[0].state, "busy");
+  assert.equal(moveSteps("retiring", true, true).at(-1)?.state, "busy");
+});
 
 if (failures) {
   console.error(`${failures} failed`);

@@ -528,6 +528,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
   },
 
   grytrs: {
+    enabled: () => ipcRenderer.invoke("grytrs-enabled"),
     find: (mine: string) => ipcRenderer.invoke("grytrs-find", mine),
     install: () => ipcRenderer.invoke("grytrs-install"),
     start: () => ipcRenderer.invoke("grytrs-start"),

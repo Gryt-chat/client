@@ -7,6 +7,7 @@ import { createHash, generateKeyPairSync, sign } from "node:crypto";
 import {
   fileMatches,
   GRYTRS_KEYS,
+  grytrsRunsHere,
   handoverCase,
   manifestFile,
   parseStatus,
@@ -102,6 +103,17 @@ check("the uninstall key gives the version and folder", () => {
   ].join("\r\n");
   assert.deepEqual(parseUninstallKey(reg), { version: "1.2.0", location: "C:\\Users\\someone\\AppData\\Local\\Programs\\GrytRS" });
   assert.equal(parseUninstallKey("ERROR: The system was unable to find the specified registry key"), null);
+});
+
+check("the move is offered only where GrytRS has a build", () => {
+  assert.ok(grytrsRunsHere("win32", "x64", false));
+  assert.ok(grytrsRunsHere("darwin", "arm64", false));
+  assert.ok(grytrsRunsHere("darwin", "x64", true), "an x64 build under Rosetta is on Apple silicon");
+  assert.ok(!grytrsRunsHere("darwin", "x64", false), "an Intel Mac keeps Electron");
+  assert.ok(!grytrsRunsHere("linux", "x64", false));
+  assert.ok(!grytrsRunsHere("linux", "arm64", false));
+  assert.ok(!grytrsRunsHere("win32", "arm64", false), "Windows on arm64 waits until the x64 setup is tested there");
+  assert.ok(!grytrsRunsHere("win32", "x64", true), "nor an x64 build translated on Windows arm64");
 });
 
 if (failures) {

@@ -53,10 +53,10 @@ import type { LinkStep } from "../lib/pairing/linkSteps";
 const SPOKEN: Record<LinkStep["state"], string> = { done: ", done", busy: ", in progress", todo: ", next" };
 
 /** From Approve to Done, on both sides, so a slow step never looks like a hang. */
-export function LinkSteps({ steps }: { steps: LinkStep[] }) {
+export function LinkSteps({ steps, note = "Keep Gryt open on both devices until this is done." }: { steps: LinkStep[]; note?: string }) {
   return (
     <div className="flex flex-col gap-3">
-      <p className="m-0 text-sm text-gryt-muted">Keep Gryt open on both devices until this is done.</p>
+      <p className="m-0 text-sm text-gryt-muted">{note}</p>
       <ol className="m-0 flex list-none flex-col gap-3 p-0" role="status">
         {steps.map((step) => (
           <li key={step.label} className="flex items-start gap-3">

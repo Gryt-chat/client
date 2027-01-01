@@ -118,6 +118,12 @@ export function parseStatus(output: string): GrytRSStatus | null {
   return null;
 }
 
+/** Windows x64 and Apple silicon only: an x64 build under Rosetta counts, one translated on Windows arm64 doesn't. */
+export function grytrsRunsHere(platform: string, arch: string, translated: boolean): boolean {
+  if (platform === "win32") return arch === "x64" && !translated;
+  return platform === "darwin" && (arch === "arm64" || translated);
+}
+
 export function handoverCase(status: GrytRSStatus, mine: string): HandoverCase {
   if (status.personKeyFingerprint === mine || status.otherAccounts.includes(mine)) return "same";
   return status.hasIdentity ? "other" : "fresh";

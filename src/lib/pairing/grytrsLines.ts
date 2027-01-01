@@ -143,6 +143,7 @@ export type HandoverResult =
   | { kind: "moved" }
   | { kind: "needs_second_account" }
   | { kind: "not_in_dms"; servers: string[] }
+  | { kind: "not_joined"; full: string[]; missing: string[] }
   | { kind: "retired_without_grytrs"; retired: string[] }
   | { kind: "failed"; reason: string };
 
@@ -189,6 +190,7 @@ async function handOver(run: HandoverRun): Promise<HandoverResult> {
   run.onStep("saving");
   const addedTo = new Set<string>();
   const deviceOn = new Map<string, string>();
+  const full = new Set<string>();
   const adding: Promise<unknown>[] = [];
   let history: Promise<unknown> = Promise.resolve();
   for (;;) {
@@ -219,10 +221,14 @@ async function handOver(run: HandoverRun): Promise<HandoverResult> {
         break;
       }
       case "full":
+        full.add(m.host);
         break;
       case "confirmed": {
         await Promise.all([...adding, history]);
-        if (!everyServerSignedIn(run.hosts, m.servers)) return { kind: "failed", reason: "not_signed_in" };
+        if (!everyServerSignedIn(run.hosts, m.servers)) {
+          const out = run.hosts.filter((h) => !everyServerSignedIn([h], m.servers));
+          return { kind: "not_joined", full: out.filter((h) => full.has(h)), missing: out.filter((h) => !full.has(h)) };
+        }
         // A removed device can't add anyone, so a host retired before counts only for the same GrytRS device.
         const sameDevice = run.hosts.filter((h) => deviceOn.has(h) && run.retiredBefore.get(h) === deviceOn.get(h));
         const missing = serversWithoutGrytRS(run.hosts, new Set([...addedTo, ...sameDevice]));
