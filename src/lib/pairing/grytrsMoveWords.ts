@@ -5,7 +5,7 @@ import { type LinkStep, stepsAt } from "./linkSteps.ts";
 /* What the move to GrytRS says, kept out of the dialog so check-grytrs-handover can read it. */
 
 // Placeholder slug until the post is written.
-export const NEW_GRYT_POST = "https://gryt.chat/blog/gryt-2-0";
+export const NEW_GRYT_POST = "https://gryt.chat/blog/gryt-2-0-is-out";
 
 export interface MovePage {
   title: string;

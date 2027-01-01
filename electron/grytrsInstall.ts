@@ -118,6 +118,12 @@ export function parseStatus(output: string): GrytRSStatus | null {
   return null;
 }
 
+/** GrytRS ships for Windows and Apple silicon. An x64 build under Rosetta is on Apple silicon; an Intel Mac keeps Electron. */
+export function grytrsRunsHere(platform: string, arch: string, underRosetta: boolean): boolean {
+  if (platform === "win32") return true;
+  return platform === "darwin" && (arch === "arm64" || underRosetta);
+}
+
 export function handoverCase(status: GrytRSStatus, mine: string): HandoverCase {
   if (status.personKeyFingerprint === mine || status.otherAccounts.includes(mine)) return "same";
   return status.hasIdentity ? "other" : "fresh";

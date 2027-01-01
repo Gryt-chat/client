@@ -4,7 +4,7 @@ import type { Readable, Writable } from "node:stream";
 
 import { app, type BrowserWindow, ipcMain } from "electron";
 
-import { findGrytRS, GRYTRS_HANDOVER, type HandoverCase, handoverCase, installGrytRS, readStatus, splitLines } from "./grytrsInstall";
+import { findGrytRS, GRYTRS_HANDOVER, grytrsRunsHere, type HandoverCase, handoverCase, installGrytRS, readStatus, splitLines } from "./grytrsInstall";
 
 type Child = ChildProcessByStdio<Writable, Readable, null>;
 
@@ -18,7 +18,7 @@ function send(window: BrowserWindow | null, channel: string, value: unknown) {
 }
 
 export function registerGrytRSHandover(getWindow: () => BrowserWindow | null, quit: () => void): void {
-  ipcMain.handle("grytrs-enabled", () => GRYTRS_HANDOVER);
+  ipcMain.handle("grytrs-enabled", () => GRYTRS_HANDOVER && grytrsRunsHere(process.platform, process.arch, app.runningUnderARM64Translation));
 
   ipcMain.handle("grytrs-find", async (_event, mine: unknown): Promise<GrytRSFound | null> => {
     if (!GRYTRS_HANDOVER || typeof mine !== "string") return null;
