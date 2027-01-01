@@ -15,37 +15,13 @@ import { useSettings } from "@/settings";
 import { isMacAppStoreBuild, isMacDesktop } from "../../../../lib/electron";
 import { startDesktopNativeAudio } from "./desktopNativeVoice";
 import { firstShareKey, shareMeta, useShareWindowsVersion } from "./shareWindows";
+import { ownTransportOn, ownVideoOn, storedFlag } from "./transportFlags";
 
-/** The own voice transport (GRYT-1818): on in beta builds on the way to dropping WebRTC audio (GRYT-1831), off in stable.
-    `localStorage["gryt.ownAudioTransport"]` = "1" or "0" overrides either way. */
-function ownTransportOn(): boolean {
-  try {
-    const set = localStorage.getItem("gryt.ownAudioTransport");
-    return set === null ? IS_BETA_BUILD : set === "1";
-  } catch {
-    return IS_BETA_BUILD;
-  }
-}
 /** The phone's native engine on the Mac desktop, through gryt-voice (GRYT-1837): beta only, and not the store
     build, which can't ship it. `localStorage["gryt.nativeVoice"]` = "1" or "0" overrides. */
 function nativeVoiceOn(): boolean {
   if (!isMacDesktop() || isMacAppStoreBuild()) return false;
-  try {
-    const set = localStorage.getItem("gryt.nativeVoice");
-    return set === null ? IS_BETA_BUILD : set === "1";
-  } catch {
-    return IS_BETA_BUILD;
-  }
-}
-/** Shared windows on the SFU's video hub (GRYT-2261, GRYT-2390): on in beta builds, off in stable, read at start.
-    `localStorage["gryt.ownVideoTransport"]` = "1" or "0" overrides either way. */
-function ownVideoOn(): boolean {
-  try {
-    const set = localStorage.getItem("gryt.ownVideoTransport");
-    return set === null ? IS_BETA_BUILD : set === "1";
-  } catch {
-    return IS_BETA_BUILD;
-  }
+  return storedFlag("gryt.nativeVoice", IS_BETA_BUILD);
 }
 const ownVideo = ownVideoOn();
 let newVoice = ownTransportOn();

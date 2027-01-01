@@ -216,6 +216,7 @@
     "test:new-message": "node scripts/check-new-message.ts",
     "test:voice-text-notice": "node scripts/check-voice-text-notice.ts",
     "test:voice-preset": "node scripts/check-voice-preset.ts",
+    "test:transport-defaults": "node scripts/check-transport-defaults.ts",
     "test:main-identity": "node scripts/check-main-identity.ts",
     "test:voice-helper-lines": "node scripts/check-voice-helper-lines.ts",
     "test:desktop-away": "node --disable-warning=ExperimentalWarning scripts/check-desktop-away.ts",
