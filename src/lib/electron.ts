@@ -376,6 +376,8 @@ export interface ElectronAPI {
   grytrs?: {
     /** GRYT_GRYTRS_HANDOVER, and false where GrytRS has no build. Nothing about the move shows while it's false. */
     enabled(): Promise<boolean>;
+    /** Whether GrytRS's files are where this app looks. Runs nothing, unlike find. */
+    installed(): Promise<boolean>;
     /** Null when GrytRS isn't installed; a null version from one too old to hand over to. */
     find(mine: string): Promise<{ version: string; case: "fresh" | "same" | "other"; protocol: number } | { version: null } | null>;
     install(): Promise<void>;
