@@ -9,29 +9,18 @@ import {
 } from "@gryt/core";
 import { useCallback, useRef, useState } from "react";
 
-import {
-  freshAccessToken,
-  getRememberedScheme,
-  identityScopeFor,
-  initKeycloak,
-  listPeerPins,
-  openLocalArchive,
-  readIdentityForLinking,
-  singletonHook,
-  useAccount,
-} from "@/common";
+import { freshAccessToken, openLocalArchive, singletonHook, useAccount } from "@/common";
 import { useServerSettings } from "@/settings";
-import { seenOnMlsFor } from "@/socket/src/mls/seenOnMls";
 import { holdLinkedDeviceNotices, ownDeviceAdder, ownMlsDevices, setMlsArchiveListener } from "@/socket/src/mls/serverMls";
 
 import { getGrytConfig } from "../../config";
 import { getElectronAPI, isElectron } from "../electron";
 import { describeThisDevice } from "./device";
 import { serversAtDeviceCap } from "./deviceCap";
-import { accountFromToken, buildEnvelope } from "./envelope";
 import { historyArchive } from "./historyArchive";
 import { toHistoryRecord } from "./historyRecords";
 import { historyFetch, serverAccess } from "./serverAccess";
+import { envelopeForThisDevice } from "./thisDeviceEnvelope";
 
 /* The approving side of linking (GRYT-1484): this device claims the new one's code, shows
    the emoji, and on Approve hands over its identity, signs the new device in and adds it. */
@@ -165,28 +154,7 @@ export const useApproveDevice = singletonHook<ApproveDevice>(init, () => {
     if (!current || current.state.phase !== "confirming") return;
     void (async () => {
       try {
-        const cfg = getGrytConfig();
-        const { seed, keys } = await readIdentityForLinking();
-        let account;
-        if (live.current.isSignedIn) {
-          const { keycloak } = await initKeycloak();
-          account = accountFromToken(keycloak.tokenParsed, { clientId: cfg.GRYT_OIDC_CLIENT_ID, identityUrl: cfg.GRYT_IDENTITY_URL });
-          if (!account) throw new Error("Couldn't read which account this device is signed in to.");
-        }
-        const envelope = buildEnvelope({
-          seed,
-          keys,
-          account: account ?? undefined,
-          servers: Object.values(live.current.servers).map(({ host, name }) => ({
-            host,
-            name,
-            scope: identityScopeFor(host),
-            scheme: getRememberedScheme(host),
-          })),
-          pins: listPeerPins(),
-          seenOnMls: (scope, memberId) => seenOnMlsFor(scope).has(memberId),
-          from: thisDeviceName(),
-        });
+        const { envelope, account } = await envelopeForThisDevice(Object.values(live.current.servers), !!live.current.isSignedIn, thisDeviceName());
         current.approve(envelope, account ? freshAccessToken : undefined);
       } catch (e) {
         console.warn("[Pairing] Couldn't approve:", e);

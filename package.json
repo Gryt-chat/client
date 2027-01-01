@@ -28,6 +28,7 @@
     "test:taskbar-pin": "node scripts/check-taskbar-pin.ts",
     "test:update-feed-pin": "node scripts/check-update-feed-pin.ts",
     "test:grytrs-install": "node scripts/check-grytrs-install.ts",
+    "test:grytrs-handover": "node scripts/check-grytrs-handover.ts",
     "test:update-supersede": "node scripts/check-update-supersede.ts",
     "test:update-in-progress": "node scripts/check-update-in-progress.ts",
     "test:dm-destination": "node scripts/check-dm-destination.ts",
