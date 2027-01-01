@@ -1,4 +1,3 @@
-import { MAX_DEVICES_PER_SERVER } from "./deviceCap.ts";
 import type { HandoverResult, HandoverStep } from "./grytrsLines.ts";
 import { type LinkStep, stepsAt } from "./linkSteps.ts";
 
@@ -116,7 +115,7 @@ const FAILED: Record<string, MoveOutcome> = {
   timeout: failure("The move timed out", "Check your internet connection. If the new Gryt is open, close it, then try again."),
   not_signed_in: failure(
     "The new Gryt couldn't join all your servers",
-    `Each server allows up to ${MAX_DEVICES_PER_SERVER} of your devices. If one is full, remove a device there in Your devices, then try again.`,
+    "A server you're on has no room for another device. Remove an old one in Your devices, then try again.",
     ["your_devices", "retry", "close"],
   ),
   sign_in_failed: failure("The new Gryt couldn't sign in", "Check your internet connection and try again."),

@@ -112,6 +112,8 @@ check("the move is offered only where GrytRS has a build", () => {
   assert.ok(!grytrsRunsHere("darwin", "x64", false), "an Intel Mac keeps Electron");
   assert.ok(!grytrsRunsHere("linux", "x64", false));
   assert.ok(!grytrsRunsHere("linux", "arm64", false));
+  assert.ok(!grytrsRunsHere("win32", "arm64", false), "Windows on arm64 waits until the x64 setup is tested there");
+  assert.ok(!grytrsRunsHere("win32", "x64", true), "nor an x64 build translated on Windows arm64");
 });
 
 if (failures) {

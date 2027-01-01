@@ -134,7 +134,7 @@ function Confirm({ state }: { state: Extract<ApproverState, { phase: "confirming
               style={{ alignSelf: "flex-start" }}
               onClick={() => {
                 close();
-                openUserSettings("security");
+                openUserSettings("devices");
               }}
             >
               Your devices

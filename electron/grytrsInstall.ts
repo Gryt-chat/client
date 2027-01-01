@@ -118,10 +118,10 @@ export function parseStatus(output: string): GrytRSStatus | null {
   return null;
 }
 
-/** GrytRS ships for Windows and Apple silicon. An x64 build under Rosetta is on Apple silicon; an Intel Mac keeps Electron. */
-export function grytrsRunsHere(platform: string, arch: string, underRosetta: boolean): boolean {
-  if (platform === "win32") return true;
-  return platform === "darwin" && (arch === "arm64" || underRosetta);
+/** Windows x64 and Apple silicon only: an x64 build under Rosetta counts, one translated on Windows arm64 doesn't. */
+export function grytrsRunsHere(platform: string, arch: string, translated: boolean): boolean {
+  if (platform === "win32") return arch === "x64" && !translated;
+  return platform === "darwin" && (arch === "arm64" || translated);
 }
 
 export function handoverCase(status: GrytRSStatus, mine: string): HandoverCase {
