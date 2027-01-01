@@ -12,6 +12,7 @@ import {
   globalForGrytRS,
   HANDOVER_PROTOCOL,
   historyBatches,
+  hostsToRetire,
   readGrytRSLine,
   userForGrytRS,
 } from "./grytrsLines";
@@ -21,7 +22,7 @@ import { envelopeForThisDevice, type HandoverServer } from "./thisDeviceEnvelope
 export type HandoverStep = "installing" | "starting" | "saving" | "signing_in" | "adding" | "history" | "retiring";
 
 export type HandoverResult =
-  | { kind: "moved"; full: string[] }
+  | { kind: "moved"; kept: string[] }
   | { kind: "needs_second_account" }
   | { kind: "failed"; reason: string };
 
@@ -140,7 +141,8 @@ export async function moveToGrytRS(options: {
     });
 
     options.onStep("saving");
-    const full: string[] = [];
+    let same = false;
+    const addedTo = new Set<string>();
     const adding: Promise<unknown>[] = [];
     for (;;) {
       const m = await next(10 * 60_000);
@@ -151,31 +153,39 @@ export async function moveToGrytRS(options: {
           if (account) await approveSignIn(account, m.userCode, m.binding);
           break;
         case "saved":
+          same = m.case === "same";
           options.onStep("history");
           void (m.case === "same" ? send({ t: "historyEnd" }) : sendHistory(send)).catch(() => send({ t: "historyEnd" }));
           break;
-        case "device":
+        case "device": {
           options.onStep("adding");
+          const { host, deviceId } = m;
           adding.push(
-            Promise.resolve(ownDeviceAdder(m.host)?.addOwnDevice(m.deviceId)).catch((e: unknown) =>
-              console.warn("[GrytRS] Couldn't add GrytRS to the DMs on", m.host, e),
-            ),
+            (async () => {
+              const adder = ownDeviceAdder(host);
+              if (!adder) throw new Error("no DM session here");
+              const results = await adder.addOwnDevice(deviceId);
+              if (results.every((r) => r.outcome !== "failed")) addedTo.add(host);
+            })().catch((e: unknown) => console.warn("[GrytRS] Couldn't add GrytRS to the DMs on", host, e)),
           );
           break;
+        }
         case "full":
-          full.push(m.host);
           break;
-        case "confirmed":
+        case "confirmed": {
           await Promise.all(adding);
           if (!everyServerSignedIn(m.servers, options.servers.length)) {
             await api.close();
             return { kind: "failed", reason: "not_signed_in" };
           }
           options.onStep("retiring");
-          await retireEverywhere(m.servers.map((s) => s.host), send);
+          const hosts = m.servers.map((s) => s.host);
+          const retire = hostsToRetire(same, hosts, addedTo);
+          await retireEverywhere(retire, send);
           await send({ t: "done" });
           await api.finish();
-          return { kind: "moved", full };
+          return { kind: "moved", kept: hosts.filter((h) => !retire.includes(h)) };
+        }
         case "failed":
           return { kind: "failed", reason: m.reason };
       }

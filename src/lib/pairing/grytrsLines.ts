@@ -86,6 +86,11 @@ export function historyBatches(records: readonly HistoryRecord[]): HistoryRecord
   return out;
 }
 
+/** Where Electron may retire its device: everywhere when GrytRS already was this person, else only where GrytRS got into the DMs. */
+export function hostsToRetire(same: boolean, hosts: readonly string[], addedTo: ReadonlySet<string>): string[] {
+  return same ? [...hosts] : hosts.filter((h) => addedTo.has(h));
+}
+
 export function everyServerSignedIn(servers: readonly { signedIn: boolean }[], handedOver: number): boolean {
   return servers.length === handedOver && servers.every((s) => s.signedIn);
 }
