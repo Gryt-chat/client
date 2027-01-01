@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 
 import { splitLines } from "../electron/grytrsInstall.ts";
-import { everyServerSignedIn, globalForGrytRS, historyBatches, readGrytRSLine, userForGrytRS } from "../src/lib/pairing/grytrsLines.ts";
+import { everyServerSignedIn, globalForGrytRS, historyBatches, hostsToRetire, readGrytRSLine, userForGrytRS } from "../src/lib/pairing/grytrsLines.ts";
 
 let failures = 0;
 function check(name: string, run: () => void) {
@@ -49,6 +49,13 @@ check("Electron only leaves when every server took GrytRS", () => {
   assert.ok(everyServerSignedIn([{ signedIn: true }, { signedIn: true }], 2));
   assert.ok(!everyServerSignedIn([{ signedIn: true }, { signedIn: false }], 2));
   assert.ok(!everyServerSignedIn([{ signedIn: true }], 2));
+});
+
+check("Electron keeps its device where GrytRS didn't get into the DMs", () => {
+  const hosts = ["a.example", "full.example", "failed.example"];
+  assert.deepEqual(hostsToRetire(false, hosts, new Set(["a.example"])), ["a.example"]);
+  assert.deepEqual(hostsToRetire(false, hosts, new Set()), []);
+  assert.deepEqual(hostsToRetire(true, hosts, new Set()), hosts);
 });
 
 check("stdout is split into lines, and an oversized one dropped", () => {
