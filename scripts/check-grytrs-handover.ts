@@ -110,6 +110,7 @@ function fakeRun(lines: Line[], over: Partial<HandoverRun> & { sendFails?: (t: s
   const queue = [...lines];
   const run: HandoverRun = {
     hosts: HOSTS,
+    retiredBefore: [],
     start: async () => true,
     next: async () => queue.shift() ?? "exit",
     send: async (m) => {
@@ -125,7 +126,10 @@ function fakeRun(lines: Line[], over: Partial<HandoverRun> & { sendFails?: (t: s
     onStep: () => undefined,
     opening: async () => [{ t: "hello" }, { t: "envelope" }],
     approveSignIn: async () => undefined,
-    sendHistory: async () => void fake.sent.push("historyEnd"),
+    sendHistory: async () => {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      fake.sent.push("history", "historyEnd");
+    },
     addDevice: async () => added,
     retire: async (host) => void fake.retired.push(host),
     ...over,
@@ -191,6 +195,19 @@ const runs: [string, () => Promise<void>][] = [
     const { run, fake } = fakeRun([hello, { t: "saved", case: "same" }, confirmed()]);
     assert.deepEqual(await runHandover(run), { kind: "not_in_dms", servers: HOSTS });
     stayed(fake);
+  }],
+  ["the same identity sends its history before retiring", async () => {
+    const { run, fake } = fakeRun([hello, { t: "saved", case: "same" }, ...devices(...HOSTS), confirmed()]);
+    assert.deepEqual(await runHandover(run), { kind: "moved" });
+    assert.ok(fake.sent.indexOf("history") >= 0 && fake.sent.indexOf("history") < fake.sent.indexOf("retired a.example"));
+  }],
+  ["hosts an earlier run retired on count as added, since a removed device can't add anyone", async () => {
+    const { run, fake } = fakeRun([hello, { t: "saved", case: "same" }, ...devices(...HOSTS), confirmed()], {
+      retiredBefore: ["a.example"],
+      addDevice: async (host) => (host === "a.example" ? [{ outcome: "failed" }] : added),
+    });
+    assert.deepEqual(await runHandover(run), { kind: "moved" });
+    assert.deepEqual(fake.retired, HOSTS);
   }],
   ["a timeout keeps Electron and closes", async () => {
     const { run, fake } = fakeRun([hello, { t: "saved", case: "fresh" }, ...devices(...HOSTS), "timeout", confirmed()]);

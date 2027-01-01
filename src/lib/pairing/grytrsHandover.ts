@@ -65,10 +65,34 @@ async function sendHistory(send: (m: ToGrytRS) => Promise<boolean>): Promise<voi
   await send({ t: "historyEnd" });
 }
 
+const RETIRED_KEY = "gryt_grytrs_retired_on";
+
+function storedRetired(): string[] {
+  try {
+    const hosts: unknown = JSON.parse(localStorage.getItem(RETIRED_KEY) ?? "[]");
+    return Array.isArray(hosts) ? hosts.filter((h): h is string => typeof h === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Stored hosts where the server says this device is gone; a failed lookup doesn't count. */
+async function retiredBefore(hosts: readonly string[]): Promise<string[]> {
+  const stored = storedRetired().filter((h) => hosts.includes(h));
+  const gone = await Promise.all(
+    stored.map(async (h) => {
+      const answer = await ownMlsDevices(h).catch(() => null);
+      return answer?.kind === "removed" || (answer?.kind === "devices" && !answer.devices.some((d) => d.thisDevice));
+    }),
+  );
+  return stored.filter((_, i) => gone[i]);
+}
+
 async function retireHere(host: string): Promise<void> {
   const answer = await ownMlsDevices(host).catch(() => null);
   const me = answer?.kind === "devices" ? answer.devices.find((d) => d.thisDevice) : undefined;
   if (me) {
+    localStorage.setItem(RETIRED_KEY, JSON.stringify([...new Set([...storedRetired(), host])]));
     await removeOwnMlsDevice(host, me.deviceId).catch((e: unknown) => console.warn("[GrytRS] Couldn't retire this device on", host, e));
   }
 }
@@ -124,8 +148,10 @@ export async function moveToGrytRS(options: {
   let account: PairingAccount | null = null;
 
   try {
+    const hosts = options.servers.map((s) => s.host);
     return await runHandover({
-      hosts: options.servers.map((s) => s.host),
+      hosts,
+      retiredBefore: await retiredBefore(hosts),
       start: () => api.start(),
       next,
       send,

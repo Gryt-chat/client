@@ -117,6 +117,8 @@ export type ToGrytRS = { t: string } & Record<string, unknown>;
 
 export type HandoverRun = {
   hosts: readonly string[];
+  /** Hosts an earlier run retired this device on, which it did only once GrytRS was in every DM there. */
+  retiredBefore: readonly string[];
   start(): Promise<boolean>;
   next(within: number): Promise<FromGrytRS | "exit" | "timeout">;
   send(m: ToGrytRS): Promise<boolean>;
@@ -154,6 +156,7 @@ async function handOver(run: HandoverRun): Promise<HandoverResult> {
   run.onStep("saving");
   const addedTo = new Set<string>();
   const adding: Promise<unknown>[] = [];
+  let history: Promise<unknown> = Promise.resolve();
   for (;;) {
     const m = await run.next(10 * 60_000);
     if (m === "exit") return { kind: "failed", reason: "closed" };
@@ -165,7 +168,7 @@ async function handOver(run: HandoverRun): Promise<HandoverResult> {
         break;
       case "saved":
         run.onStep("history");
-        void (m.case === "same" ? run.send({ t: "historyEnd" }) : run.sendHistory()).catch(() => run.send({ t: "historyEnd" }));
+        history = run.sendHistory().catch(() => run.send({ t: "historyEnd" }));
         break;
       case "device": {
         run.onStep("adding");
@@ -183,9 +186,9 @@ async function handOver(run: HandoverRun): Promise<HandoverResult> {
       case "full":
         break;
       case "confirmed": {
-        await Promise.all(adding);
+        await Promise.all([...adding, history]);
         if (!everyServerSignedIn(run.hosts, m.servers)) return { kind: "failed", reason: "not_signed_in" };
-        const missing = serversWithoutGrytRS(run.hosts, addedTo);
+        const missing = serversWithoutGrytRS(run.hosts, new Set([...addedTo, ...run.retiredBefore]));
         if (missing.length) return { kind: "not_in_dms", servers: missing };
         run.onStep("retiring");
         const retired: string[] = [];
