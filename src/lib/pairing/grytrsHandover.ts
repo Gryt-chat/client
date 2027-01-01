@@ -99,6 +99,13 @@ async function retireHere(host: string, grytrsDevice: string): Promise<void> {
   }
 }
 
+/** Whether GrytRS is installed where this app looks for it. */
+export async function grytrsInstalled(): Promise<boolean> {
+  const api = getElectronAPI()?.grytrs;
+  if (!api) return false;
+  return (await api.find(await ownFingerprint()).catch(() => null)) !== null;
+}
+
 /** Hands this app's identity, settings and history to GrytRS, then quits so GrytRS can uninstall it. */
 export async function moveToGrytRS(options: {
   servers: readonly HandoverServer[];

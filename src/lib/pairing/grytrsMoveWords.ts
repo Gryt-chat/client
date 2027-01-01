@@ -5,6 +5,11 @@ import { type LinkStep, stepsAt } from "./linkSteps.ts";
 
 // Placeholder slug until the post is written.
 export const NEW_GRYT_POST = "https://gryt.chat/blog/gryt-2-0-is-out";
+// The site's download page still serves the Electron builds, so Macs go to GrytRS's releases.
+export const MAC_DOWNLOAD = "https://github.com/Gryt-chat/grytrs/releases/latest";
+
+/** This app installs GrytRS itself only on Windows. A Mac installs it by hand first. */
+export type MovePlatform = "windows" | "mac";
 
 export interface MovePage {
   title: string;
@@ -16,11 +21,11 @@ export interface MovePage {
 export const MOVE_PAGES: MovePage[] = [
   {
     title: "Welcome to the new Gryt!",
-    body: "This is Gryt 2.0. It's a new desktop app, and it replaces this one. Your servers, DMs and settings come with you.",
+    body: "This is Gryt 2.0. It's a new desktop app, and it replaces this one. Your servers, DMs and most settings come with you. You'll need to pick your mic and speaker again.",
   },
   {
     title: "Ported to Rust",
-    body: "The new Gryt is fully ported to Rust, a programming language. It talks to the same servers as this app.",
+    body: "The new Gryt is ported to Rust. It talks to the same servers as this app.",
   },
   {
     title: "Lighter on your computer",
@@ -33,12 +38,10 @@ export const MOVE_PAGES: MovePage[] = [
   },
   {
     title: "One last thing before you go",
-    body: "Your identity, servers, settings and DM history have to move from this app to the new Gryt. It all happens here, on this computer. None of it gets uploaded. Keep this window open until it's done.",
+    body: "Your identity, servers, settings and DM history go straight to the new Gryt. None of it is uploaded. Keep this window open until it's done.",
     facts: [
-      "The new Gryt gets installed first if it isn't here yet.",
-      "Once it's in all your DMs, this app closes and removes itself.",
-      "Then the new Gryt signs in to your servers as usual.",
-      "If something goes wrong, this app stays and keeps working.",
+      "Once it's in all your DMs and signed in on every server, this app is removed.",
+      "If something goes wrong before that, this app stays and keeps working.",
     ],
   },
 ];
@@ -47,20 +50,37 @@ export const LAST_PAGE = MOVE_PAGES.length - 1;
 export const MOVING_TITLE = "Moving to the new Gryt";
 export const KEEP_OPEN = "Keep this window open until it's done.";
 export const LEAVE_CALL = "Leave your call first.";
+export const INSTALL_FIRST = "Install the new Gryt first.";
+export const MAC_DOWNLOAD_LINK = "Download it for Mac";
+export const CHECK_AGAIN = "Check again";
 
-const STEP_ORDER: HandoverStep[] = ["installing", "starting", "saving", "history", "signing_in", "adding", "retiring"];
+/** The last page's facts. Only Windows gets GrytRS installed for it. */
+export function lastPageFacts(platform: MovePlatform): string[] {
+  const facts = MOVE_PAGES[LAST_PAGE].facts ?? [];
+  return platform === "windows" ? ["The new Gryt gets installed first if it isn't here yet.", ...facts] : facts;
+}
+
+/** What stops a move starting, from Start, Try again or Add as a second account. A Mac needs GrytRS installed first. */
+export function startBlockers(o: { inCall: boolean; platform: MovePlatform; grytrsFound: boolean | null }): ("call" | "install")[] {
+  const out: ("call" | "install")[] = [];
+  if (o.inCall) out.push("call");
+  if (o.platform === "mac" && o.grytrsFound !== true) out.push("install");
+  return out;
+}
+
+const STEP_ORDER: HandoverStep[] = ["installing", "starting", "saving", "signing_in", "history", "adding", "retiring"];
 
 const STEP_LABELS: Record<HandoverStep, string> = {
   installing: "Installing the new Gryt",
   starting: "Opening the new Gryt",
   saving: "Copying your identity, servers and settings",
-  history: "Copying your DM history",
   signing_in: "Signing in to your account",
+  history: "Copying your DM history",
   adding: "Adding the new Gryt to your DMs",
   retiring: "Handing your DMs over",
 };
 
-/** Steps arrive out of order (history starts before sign-in), so the list only moves forward. */
+/** History keeps going while devices are added, so a late step line never moves the list back. */
 export function furthestStep(seen: HandoverStep | null, next: HandoverStep): HandoverStep {
   return seen && STEP_ORDER.indexOf(seen) > STEP_ORDER.indexOf(next) ? seen : next;
 }
@@ -72,7 +92,10 @@ export function moveSteps(at: HandoverStep | null, installed: boolean, signedIn:
   return stepsAt(shown.map((s) => ({ label: STEP_LABELS[s] })), index);
 }
 
-export type MoveAction = "retry" | "second_account" | "your_devices" | "cancel" | "close";
+export type MoveAction = "retry" | "second_account" | "your_devices" | "download" | "cancel" | "close";
+
+/** The actions that start a move, so they're blocked the same way Start is. */
+export const STARTS_MOVE: readonly MoveAction[] = ["retry", "second_account"];
 
 export interface MoveOutcome {
   title: string;
@@ -105,6 +128,12 @@ const failure = (title: string, body: string, actions: MoveAction[] = RETRY): Mo
   actions,
 });
 
+const MAC_NOT_INSTALLED = failure(
+  "Install the new Gryt first",
+  "It isn't on this Mac yet. Download it, move it to Applications, then try again.",
+  ["download", "retry", "close"],
+);
+
 const FAILED: Record<string, MoveOutcome> = {
   unavailable: { title: "Can't move from here", body: "Moving only works in the Gryt desktop app.", tone: "error", actions: ["close"] },
   not_installed: failure("Couldn't install the new Gryt", "Check your internet connection and try again."),
@@ -113,15 +142,10 @@ const FAILED: Record<string, MoveOutcome> = {
   no_hello: failure("The new Gryt didn't answer", "If it's open, close it, then try again."),
   closed: failure("The new Gryt closed during the move", "Try again."),
   timeout: failure("The move timed out", "Check your internet connection. If the new Gryt is open, close it, then try again."),
-  not_signed_in: failure(
-    "The new Gryt couldn't join all your servers",
-    "A server you're on has no room for another device. Remove an old one in Your devices, then try again.",
-    ["your_devices", "retry", "close"],
-  ),
   sign_in_failed: failure("The new Gryt couldn't sign in", "Check your internet connection and try again."),
   storage: failure("The new Gryt couldn't save", "Make sure this computer has free disk space, then try again."),
   newer_protocol: failure("Update this app first", "This app is too old for this version of the new Gryt. Update this app, then try again."),
-  bad_envelope: failure("The new Gryt couldn't read what this app sent", "Try again. If it happens again, send feedback from your profile menu."),
+  bad_envelope: failure("The new Gryt couldn't read what this app sent", "Try again. If it happens again, use Give feedback in your profile menu."),
 };
 
 const list = (hosts: readonly string[], nameOf: (host: string) => string) => {
@@ -129,8 +153,20 @@ const list = (hosts: readonly string[], nameOf: (host: string) => string) => {
   return names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : (names[0] ?? "");
 };
 
+function notJoined(full: readonly string[], missing: readonly string[], nameOf: (host: string) => string): MoveOutcome {
+  if (!full.length && !missing.length) return STOPPED;
+  const parts: string[] = [];
+  if (full.length) {
+    parts.push(`${list(full, nameOf)} ${full.length > 1 ? "have" : "has"} no room for another of your devices. Remove an old one in Your devices, then try again.`);
+  }
+  if (missing.length) {
+    parts.push(full.length ? `The new Gryt also couldn't join ${list(missing, nameOf)}.` : `The new Gryt couldn't join ${list(missing, nameOf)}. Try again in a bit.`);
+  }
+  return failure("The new Gryt couldn't join all your servers", parts.join(" "), full.length ? ["your_devices", "retry", "close"] : RETRY);
+}
+
 /** The screen after a run. Anything this build doesn't know gets the generic one, with Try again. */
-export function moveOutcome(result: HandoverResult, nameOf: (host: string) => string = (h) => h): MoveOutcome {
+export function moveOutcome(result: HandoverResult, nameOf: (host: string) => string = (h) => h, platform: MovePlatform = "windows"): MoveOutcome {
   switch (result?.kind) {
     case "moved":
       return { title: "You're on the new Gryt", body: "Everything's moved. This app closes now.", tone: "success", actions: [] };
@@ -143,6 +179,8 @@ export function moveOutcome(result: HandoverResult, nameOf: (host: string) => st
         tone: "error",
         actions: RETRY,
       };
+    case "not_joined":
+      return notJoined(result.full ?? [], result.missing ?? [], nameOf);
     case "retired_without_grytrs":
       return {
         title: "The new Gryt stopped answering",
@@ -152,6 +190,7 @@ export function moveOutcome(result: HandoverResult, nameOf: (host: string) => st
       };
     case "failed":
       if (result.reason === "other_identity") return SECOND_ACCOUNT;
+      if (result.reason === "not_installed" && platform === "mac") return MAC_NOT_INSTALLED;
       return Object.prototype.hasOwnProperty.call(FAILED, result.reason) ? FAILED[result.reason] : STOPPED;
     default:
       return STOPPED;
