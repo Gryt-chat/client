@@ -153,7 +153,7 @@ test("the desktop app hosts a server on an SFU of its own, and a browser joins i
         await prepare(callerContext, problems.report, { nickname: name });
         await watchPeerConnections(callerContext, false);
         // WebRTC audio, as stable sends it. Beta builds use the own transport, whose bytes the test can't count.
-        await callerContext.addInitScript(() => localStorage.setItem("gryt.ownAudioTransport", "0"));
+        await callerContext.addInitScript(() => localStorage.setItem("gryt.voiceTransport", "0"));
         const page = await callerContext.newPage();
         problems.watch(page, name, `http://127.0.0.1:${serverPort}`);
         await page.goto("/");
