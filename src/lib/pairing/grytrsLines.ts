@@ -73,7 +73,7 @@ export function historyBatches(records: readonly HistoryRecord[]): HistoryRecord
   let batch: HistoryRecord[] = [];
   let bytes = 0;
   for (const r of records) {
-    const size = JSON.stringify(r).length;
+    const size = new TextEncoder().encode(JSON.stringify(r)).length;
     if (batch.length && (batch.length >= MAX_RECORDS || bytes + size > MAX_BATCH_BYTES)) {
       out.push(batch);
       batch = [];
@@ -84,6 +84,16 @@ export function historyBatches(records: readonly HistoryRecord[]): HistoryRecord
   }
   if (batch.length) out.push(batch);
   return out;
+}
+
+/** Servers where GrytRS isn't in the DMs yet. Electron moves only when this is empty, or nobody's desktop would be left in them. */
+export function serversWithoutGrytRS(hosts: readonly string[], addedTo: ReadonlySet<string>): string[] {
+  return hosts.filter((h) => !addedTo.has(h));
+}
+
+/** Whether adding GrytRS's device on a server got it into every DM there. No DM session or any failed group means no. */
+export function addedToEveryDm(results: readonly { outcome: string }[] | null): boolean {
+  return results !== null && results.every((r) => r.outcome === "added" || r.outcome === "added_by_other");
 }
 
 export function everyServerSignedIn(servers: readonly { signedIn: boolean }[], handedOver: number): boolean {

@@ -7,12 +7,14 @@ import { ownDeviceAdder, ownMlsDevices, removeOwnMlsDevice } from "@/socket/src/
 
 import { getElectronAPI } from "../electron";
 import {
+  addedToEveryDm,
   everyServerSignedIn,
   type FromGrytRS,
   globalForGrytRS,
   HANDOVER_PROTOCOL,
   historyBatches,
   readGrytRSLine,
+  serversWithoutGrytRS,
   userForGrytRS,
 } from "./grytrsLines";
 import { historyArchive } from "./historyArchive";
@@ -21,8 +23,9 @@ import { envelopeForThisDevice, type HandoverServer } from "./thisDeviceEnvelope
 export type HandoverStep = "installing" | "starting" | "saving" | "signing_in" | "adding" | "history" | "retiring";
 
 export type HandoverResult =
-  | { kind: "moved"; full: string[] }
+  | { kind: "moved" }
   | { kind: "needs_second_account" }
+  | { kind: "not_in_dms"; servers: string[] }
   | { kind: "failed"; reason: string };
 
 async function ownFingerprint(): Promise<string> {
@@ -140,11 +143,15 @@ export async function moveToGrytRS(options: {
     });
 
     options.onStep("saving");
-    const full: string[] = [];
+    const addedTo = new Set<string>();
     const adding: Promise<unknown>[] = [];
     for (;;) {
       const m = await next(10 * 60_000);
-      if (m === "exit" || m === "timeout") return { kind: "failed", reason: m === "exit" ? "closed" : "timeout" };
+      if (m === "exit") return { kind: "failed", reason: "closed" };
+      if (m === "timeout") {
+        await api.close();
+        return { kind: "failed", reason: "timeout" };
+      }
       switch (m.t) {
         case "signIn":
           options.onStep("signing_in");
@@ -154,28 +161,37 @@ export async function moveToGrytRS(options: {
           options.onStep("history");
           void (m.case === "same" ? send({ t: "historyEnd" }) : sendHistory(send)).catch(() => send({ t: "historyEnd" }));
           break;
-        case "device":
+        case "device": {
           options.onStep("adding");
+          const { host, deviceId } = m;
           adding.push(
-            Promise.resolve(ownDeviceAdder(m.host)?.addOwnDevice(m.deviceId)).catch((e: unknown) =>
-              console.warn("[GrytRS] Couldn't add GrytRS to the DMs on", m.host, e),
-            ),
+            (async () => {
+              const adder = ownDeviceAdder(host);
+              if (addedToEveryDm(adder ? await adder.addOwnDevice(deviceId) : null)) addedTo.add(host);
+            })().catch((e: unknown) => console.warn("[GrytRS] Couldn't add GrytRS to the DMs on", host, e)),
           );
           break;
+        }
         case "full":
-          full.push(m.host);
           break;
-        case "confirmed":
+        case "confirmed": {
           await Promise.all(adding);
           if (!everyServerSignedIn(m.servers, options.servers.length)) {
             await api.close();
             return { kind: "failed", reason: "not_signed_in" };
           }
+          const hosts = m.servers.map((s) => s.host);
+          const missing = serversWithoutGrytRS(hosts, addedTo);
+          if (missing.length) {
+            await api.close();
+            return { kind: "not_in_dms", servers: missing };
+          }
           options.onStep("retiring");
-          await retireEverywhere(m.servers.map((s) => s.host), send);
+          await retireEverywhere(hosts, send);
           await send({ t: "done" });
           await api.finish();
-          return { kind: "moved", full };
+          return { kind: "moved" };
+        }
         case "failed":
           return { kind: "failed", reason: m.reason };
       }

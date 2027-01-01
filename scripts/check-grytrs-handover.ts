@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 
 import { splitLines } from "../electron/grytrsInstall.ts";
-import { everyServerSignedIn, globalForGrytRS, historyBatches, readGrytRSLine, userForGrytRS } from "../src/lib/pairing/grytrsLines.ts";
+import { addedToEveryDm, everyServerSignedIn, globalForGrytRS, historyBatches, readGrytRSLine, serversWithoutGrytRS, userForGrytRS } from "../src/lib/pairing/grytrsLines.ts";
 
 let failures = 0;
 function check(name: string, run: () => void) {
@@ -49,6 +49,28 @@ check("Electron only leaves when every server took GrytRS", () => {
   assert.ok(everyServerSignedIn([{ signedIn: true }, { signedIn: true }], 2));
   assert.ok(!everyServerSignedIn([{ signedIn: true }, { signedIn: false }], 2));
   assert.ok(!everyServerSignedIn([{ signedIn: true }], 2));
+});
+
+check("Electron stays while GrytRS is missing from the DMs on any server", () => {
+  const hosts = ["a.example", "full.example", "failed.example"];
+  assert.deepEqual(serversWithoutGrytRS(hosts, new Set(["a.example"])), ["full.example", "failed.example"]);
+  assert.deepEqual(serversWithoutGrytRS(hosts, new Set(hosts)), []);
+  assert.deepEqual(serversWithoutGrytRS(hosts, new Set()), hosts);
+});
+
+check("GrytRS counts as in a server's DMs only when every group took it", () => {
+  assert.ok(addedToEveryDm([{ outcome: "added" }, { outcome: "added_by_other" }]));
+  assert.ok(addedToEveryDm([]));
+  assert.ok(!addedToEveryDm([{ outcome: "added" }, { outcome: "failed" }]));
+  assert.ok(!addedToEveryDm(null));
+});
+
+check("history batches count UTF-8 bytes, not characters", () => {
+  const wide = "\u6f22".repeat(3000);
+  const records = Array.from({ length: 1000 }, (_, i) => ({ scope: "s", conversationId: "c", messageId: `m${i}`, sentAt: i, message: { text: wide } }));
+  for (const batch of historyBatches(records)) {
+    assert.ok(new TextEncoder().encode(JSON.stringify(batch)).length < 4 << 20);
+  }
 });
 
 check("stdout is split into lines, and an oversized one dropped", () => {

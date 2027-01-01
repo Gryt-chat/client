@@ -34,7 +34,7 @@ export function registerGrytRSHandover(getWindow: () => BrowserWindow | null, qu
     const exe = await findGrytRS();
     if (!exe) return false;
     // stderr is GrytRS's log; a pipe nobody reads would fill and stall it.
-    const started = spawn(exe, ["--import-from-electron"], { stdio: ["pipe", "pipe", "ignore"], windowsHide: true });
+    const started = spawn(exe, ["--import-from-electron"], { stdio: ["pipe", "pipe", "ignore"], windowsHide: true, detached: true });
     child = started;
     const lines = splitLines((line) => {
       try {
@@ -53,19 +53,32 @@ export function registerGrytRSHandover(getWindow: () => BrowserWindow | null, qu
     return true;
   });
 
-  ipcMain.handle("grytrs-send", (_event, message: unknown) => {
-    if (!child || typeof message !== "object" || message === null || typeof (message as { t?: unknown }).t !== "string") return false;
+  ipcMain.handle("grytrs-send", async (_event, message: unknown) => {
+    const to = child;
+    if (!to || typeof message !== "object" || message === null || typeof (message as { t?: unknown }).t !== "string") return false;
     const out = (message as { t: string }).t === "hello" ? { ...message, pid: process.pid } : message;
-    return child.stdin.write(`${JSON.stringify(out)}\n`);
+    if (to.stdin.write(`${JSON.stringify(out)}\n`)) return true;
+    await new Promise<void>((resolve) => {
+      const done = () => {
+        to.stdin.off("drain", done);
+        to.off("close", done);
+        resolve();
+      };
+      to.stdin.on("drain", done);
+      to.on("close", done);
+    });
+    return child === to;
   });
 
   ipcMain.handle("grytrs-close", () => {
+    if (!GRYTRS_HANDOVER) return;
     child?.stdin.end();
   });
 
   // GrytRS waits for this process to exit before it uninstalls it.
   ipcMain.handle("grytrs-finish", () => {
-    child?.stdin.end();
+    if (!GRYTRS_HANDOVER || !child) return;
+    child.stdin.end();
     app.setLoginItemSettings({ openAtLogin: false });
     setTimeout(quit, 500);
   });
