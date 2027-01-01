@@ -107,7 +107,7 @@ function useSettingsHook() {
 
   const [screenShareQuality, setScreenShareQuality] = useState("native");
   const [screenShareFps, setScreenShareFps] = useState(30);
-  /* On in beta, as the own voice transport and the native engine already are: the
+  /* On in beta, as the native engine already is: the
      options are there to be tried, and a stored choice still wins over this. */
   const [experimentalScreenShare, setExperimentalScreenShare] = useState(IS_BETA_BUILD);
   const [screenShareGamingMode, setScreenShareGamingModeState] = useState(true);

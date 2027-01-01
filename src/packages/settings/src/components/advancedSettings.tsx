@@ -49,8 +49,8 @@ export function AdvancedSettings() {
 
       <ToggleSetting
         advanced
-        title="Experimental voice connection"
-        description="Gryt's own voice layer instead of WebRTC. It's experimental, so expect it to break."
+        title="Own voice connection"
+        description="Voice goes over Gryt's own connection instead of WebRTC. Servers that don't offer it use WebRTC anyway."
         checked={newVoice}
         onCheckedChange={setNewVoice}
       />
@@ -58,7 +58,7 @@ export function AdvancedSettings() {
       {newVoice && (
         <SliderSetting
           title={`Voice quality: ${voiceBitrateKbps} kbps`}
-          description="How much data your voice uses on the new connection. 510 is the most Opus can send, and the default. Turn it down on phone data or weak Wi-Fi. 96 is the lowest that still sounds good."
+          description="How much data your voice uses on Gryt's own connection. 510 is the most Opus can send, and the default. Turn it down on phone data or weak Wi-Fi. 96 is the lowest that still sounds good."
           value={voiceBitrateKbps}
           onChange={setVoiceBitrateKbps}
           min={96}

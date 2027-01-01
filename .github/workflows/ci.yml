@@ -69,6 +69,7 @@ jobs:
       # One notice, not three: two blocks shared a condition and the placeholder repeated it.
       - run: yarn test:voice-text-notice
       - run: yarn test:voice-preset
+      - run: yarn test:transport-defaults
       - run: yarn test:main-identity
       - run: yarn test:voice-helper-lines
       - run: yarn test:desktop-away
