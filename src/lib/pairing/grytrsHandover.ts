@@ -12,8 +12,8 @@ import {
   globalForGrytRS,
   HANDOVER_PROTOCOL,
   historyBatches,
-  hostsToRetire,
   readGrytRSLine,
+  serversWithoutGrytRS,
   userForGrytRS,
 } from "./grytrsLines";
 import { historyArchive } from "./historyArchive";
@@ -22,8 +22,9 @@ import { envelopeForThisDevice, type HandoverServer } from "./thisDeviceEnvelope
 export type HandoverStep = "installing" | "starting" | "saving" | "signing_in" | "adding" | "history" | "retiring";
 
 export type HandoverResult =
-  | { kind: "moved"; kept: string[] }
+  | { kind: "moved" }
   | { kind: "needs_second_account" }
+  | { kind: "not_in_dms"; servers: string[] }
   | { kind: "failed"; reason: string };
 
 async function ownFingerprint(): Promise<string> {
@@ -178,13 +179,17 @@ export async function moveToGrytRS(options: {
             await api.close();
             return { kind: "failed", reason: "not_signed_in" };
           }
-          options.onStep("retiring");
           const hosts = m.servers.map((s) => s.host);
-          const retire = hostsToRetire(same, hosts, addedTo);
-          await retireEverywhere(retire, send);
+          const missing = serversWithoutGrytRS(same, hosts, addedTo);
+          if (missing.length) {
+            await api.close();
+            return { kind: "not_in_dms", servers: missing };
+          }
+          options.onStep("retiring");
+          await retireEverywhere(hosts, send);
           await send({ t: "done" });
           await api.finish();
-          return { kind: "moved", kept: hosts.filter((h) => !retire.includes(h)) };
+          return { kind: "moved" };
         }
         case "failed":
           return { kind: "failed", reason: m.reason };
