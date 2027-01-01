@@ -7,26 +7,21 @@ import { ownDeviceAdder, ownMlsDevices, removeOwnMlsDevice } from "@/socket/src/
 
 import { getElectronAPI } from "../electron";
 import {
-  addedToEveryDm,
-  everyServerSignedIn,
   type FromGrytRS,
   globalForGrytRS,
   HANDOVER_PROTOCOL,
+  type HandoverResult,
+  type HandoverStep,
   historyBatches,
   readGrytRSLine,
-  serversWithoutGrytRS,
+  runHandover,
+  type ToGrytRS,
   userForGrytRS,
 } from "./grytrsLines";
 import { historyArchive } from "./historyArchive";
 import { envelopeForThisDevice, type HandoverServer } from "./thisDeviceEnvelope";
 
-export type HandoverStep = "installing" | "starting" | "saving" | "signing_in" | "adding" | "history" | "retiring";
-
-export type HandoverResult =
-  | { kind: "moved" }
-  | { kind: "needs_second_account" }
-  | { kind: "not_in_dms"; servers: string[] }
-  | { kind: "failed"; reason: string };
+export type { HandoverResult, HandoverStep };
 
 async function ownFingerprint(): Promise<string> {
   const { publicJwk } = await deriveScopedKeyPair(asIdentityScope("gryt:account-cert"));
@@ -50,7 +45,7 @@ async function approveSignIn(account: PairingAccount, userCode: string, binding:
   throw new Error(`The sign-in wasn't approved (${res.status})`);
 }
 
-async function sendHistory(send: (m: { t: string } & Record<string, unknown>) => Promise<boolean>): Promise<void> {
+async function sendHistory(send: (m: ToGrytRS) => Promise<boolean>): Promise<void> {
   const opened = await openLocalArchive().catch(() => null);
   if (opened) {
     const archive = historyArchive(opened.messages);
@@ -59,7 +54,9 @@ async function sendHistory(send: (m: { t: string } & Record<string, unknown>) =>
       for (;;) {
         const page = await archive.page(scope, conversationId, { before, limit: 500 });
         if (!page.length) break;
-        for (const records of historyBatches(page)) await send({ t: "history", records });
+        for (const records of historyBatches(page)) {
+          if (!(await send({ t: "history", records }))) return;
+        }
         const oldest = page.reduce((a, b) => (b.sentAt < a.sentAt || (b.sentAt === a.sentAt && b.messageId < a.messageId) ? b : a));
         before = { sentAt: oldest.sentAt, messageId: oldest.messageId };
       }
@@ -68,14 +65,11 @@ async function sendHistory(send: (m: { t: string } & Record<string, unknown>) =>
   await send({ t: "historyEnd" });
 }
 
-async function retireEverywhere(hosts: readonly string[], send: (m: { t: string } & Record<string, unknown>) => Promise<boolean>): Promise<void> {
-  for (const host of hosts) {
-    const answer = await ownMlsDevices(host).catch(() => null);
-    const me = answer?.kind === "devices" ? answer.devices.find((d) => d.thisDevice) : undefined;
-    if (me) {
-      await removeOwnMlsDevice(host, me.deviceId).catch((e: unknown) => console.warn("[GrytRS] Couldn't retire this device on", host, e));
-    }
-    await send({ t: "retired", host });
+async function retireHere(host: string): Promise<void> {
+  const answer = await ownMlsDevices(host).catch(() => null);
+  const me = answer?.kind === "devices" ? answer.devices.find((d) => d.thisDevice) : undefined;
+  if (me) {
+    await removeOwnMlsDevice(host, me.deviceId).catch((e: unknown) => console.warn("[GrytRS] Couldn't retire this device on", host, e));
   }
 }
 
@@ -100,6 +94,7 @@ export async function moveToGrytRS(options: {
   if (found.version === null || found.protocol < HANDOVER_PROTOCOL) return { kind: "failed", reason: "too_old" };
   if (found.case === "other" && !options.secondAccount) return { kind: "needs_second_account" };
 
+  const newAccount = found.case === "other";
   options.onStep("starting");
   const queue: (FromGrytRS | "exit")[] = [];
   let wake: (() => void) | null = null;
@@ -125,81 +120,42 @@ export async function moveToGrytRS(options: {
     }
     return queue.shift() ?? "timeout";
   };
-  const send = (m: { t: string } & Record<string, unknown>) => api.send(m);
+  const send = (m: ToGrytRS) => api.send(m);
+  let account: PairingAccount | null = null;
 
   try {
-    if (!(await api.start())) return { kind: "failed", reason: "not_started" };
-    const hello = await next(60_000);
-    if (typeof hello !== "object" || hello.t !== "hello") return { kind: "failed", reason: "no_hello" };
-
-    const { envelope, account } = await envelopeForThisDevice(options.servers, options.signedIn, "Gryt desktop app");
-    const userId = loadedUserId();
-    await send({ t: "hello", protocol: HANDOVER_PROTOCOL, app: await electron.getAppVersion(), newAccount: found.case === "other" });
-    await send({
-      t: "envelope",
-      envelope: JSON.parse(new TextDecoder().decode(encodePairingEnvelope(envelope))) as unknown,
-      global: globalForGrytRS(await electron.loadGlobalStore()),
-      user: userId ? userForGrytRS(await electron.loadUserData(userId)) : {},
+    return await runHandover({
+      hosts: options.servers.map((s) => s.host),
+      start: () => api.start(),
+      next,
+      send,
+      close: () => api.close(),
+      finish: () => api.finish(),
+      onStep: options.onStep,
+      async opening() {
+        const built = await envelopeForThisDevice(options.servers, options.signedIn, "Gryt desktop app");
+        account = built.account;
+        const userId = loadedUserId();
+        return [
+          { t: "hello", protocol: HANDOVER_PROTOCOL, app: await electron.getAppVersion(), newAccount },
+          {
+            t: "envelope",
+            envelope: JSON.parse(new TextDecoder().decode(encodePairingEnvelope(built.envelope))) as unknown,
+            global: globalForGrytRS(await electron.loadGlobalStore()),
+            user: userId ? userForGrytRS(await electron.loadUserData(userId)) : {},
+          },
+        ];
+      },
+      async approveSignIn(userCode, binding) {
+        if (account) await approveSignIn(account, userCode, binding);
+      },
+      sendHistory: () => sendHistory(send),
+      async addDevice(host, deviceId) {
+        const adder = ownDeviceAdder(host);
+        return adder ? adder.addOwnDevice(deviceId) : null;
+      },
+      retire: retireHere,
     });
-
-    options.onStep("saving");
-    const addedTo = new Set<string>();
-    const adding: Promise<unknown>[] = [];
-    for (;;) {
-      const m = await next(10 * 60_000);
-      if (m === "exit") return { kind: "failed", reason: "closed" };
-      if (m === "timeout") {
-        await api.close();
-        return { kind: "failed", reason: "timeout" };
-      }
-      switch (m.t) {
-        case "signIn":
-          options.onStep("signing_in");
-          if (account) await approveSignIn(account, m.userCode, m.binding);
-          break;
-        case "saved":
-          options.onStep("history");
-          void (m.case === "same" ? send({ t: "historyEnd" }) : sendHistory(send)).catch(() => send({ t: "historyEnd" }));
-          break;
-        case "device": {
-          options.onStep("adding");
-          const { host, deviceId } = m;
-          adding.push(
-            (async () => {
-              const adder = ownDeviceAdder(host);
-              if (addedToEveryDm(adder ? await adder.addOwnDevice(deviceId) : null)) addedTo.add(host);
-            })().catch((e: unknown) => console.warn("[GrytRS] Couldn't add GrytRS to the DMs on", host, e)),
-          );
-          break;
-        }
-        case "full":
-          break;
-        case "confirmed": {
-          await Promise.all(adding);
-          if (!everyServerSignedIn(m.servers, options.servers.length)) {
-            await api.close();
-            return { kind: "failed", reason: "not_signed_in" };
-          }
-          const hosts = m.servers.map((s) => s.host);
-          const missing = serversWithoutGrytRS(hosts, addedTo);
-          if (missing.length) {
-            await api.close();
-            return { kind: "not_in_dms", servers: missing };
-          }
-          options.onStep("retiring");
-          await retireEverywhere(hosts, send);
-          await send({ t: "done" });
-          await api.finish();
-          return { kind: "moved" };
-        }
-        case "failed":
-          return { kind: "failed", reason: m.reason };
-      }
-    }
-  } catch (e) {
-    console.warn("[GrytRS] The move stopped:", e instanceof Error ? e.message : "unknown error");
-    await api.close();
-    return { kind: "failed", reason: "other" };
   } finally {
     offLine();
     offExit();

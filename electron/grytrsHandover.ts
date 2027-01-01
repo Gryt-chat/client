@@ -6,7 +6,10 @@ import { app, type BrowserWindow, ipcMain } from "electron";
 
 import { findGrytRS, GRYTRS_HANDOVER, type HandoverCase, handoverCase, installGrytRS, readStatus, splitLines } from "./grytrsInstall";
 
-let child: ChildProcessByStdio<Writable, Readable, null> | null = null;
+type Child = ChildProcessByStdio<Writable, Readable, null>;
+
+let child: Child | null = null;
+let doneTo: Child | null = null;
 
 export type GrytRSFound = { version: string; case: HandoverCase; protocol: number } | { version: null };
 
@@ -36,7 +39,15 @@ export function registerGrytRSHandover(getWindow: () => BrowserWindow | null, qu
     // stderr is GrytRS's log; a pipe nobody reads would fill and stall it.
     const started = spawn(exe, ["--import-from-electron"], { stdio: ["pipe", "pipe", "ignore"], windowsHide: true, detached: true });
     child = started;
+    doneTo = null;
+    // After `saved` GrytRS stays open as the app, so stdout ending is what frees this for a retry.
+    const gone = (code: number | null) => {
+      if (child !== started) return;
+      child = null;
+      send(getWindow(), "grytrs-exit", code);
+    };
     const lines = splitLines((line) => {
+      if (child !== started) return;
       try {
         send(getWindow(), "grytrs-line", JSON.parse(line) as unknown);
       } catch {
@@ -44,42 +55,56 @@ export function registerGrytRSHandover(getWindow: () => BrowserWindow | null, qu
       }
     });
     started.stdout.on("data", (chunk: Buffer) => lines(chunk));
+    started.stdout.on("end", () => gone(null));
     started.stdin.on("error", () => undefined);
-    started.on("error", () => send(getWindow(), "grytrs-exit", null));
-    started.on("close", (code) => {
-      if (child === started) child = null;
-      send(getWindow(), "grytrs-exit", code);
-    });
+    started.on("error", () => gone(null));
+    started.on("close", (code) => gone(code));
     return true;
   });
 
   ipcMain.handle("grytrs-send", async (_event, message: unknown) => {
     const to = child;
     if (!to || typeof message !== "object" || message === null || typeof (message as { t?: unknown }).t !== "string") return false;
-    const out = (message as { t: string }).t === "hello" ? { ...message, pid: process.pid } : message;
-    if (to.stdin.write(`${JSON.stringify(out)}\n`)) return true;
-    await new Promise<void>((resolve) => {
-      const done = () => {
-        to.stdin.off("drain", done);
-        to.off("close", done);
-        resolve();
-      };
-      to.stdin.on("drain", done);
-      to.on("close", done);
-    });
-    return child === to;
+    if (to.stdin.writableEnded || to.stdin.destroyed) return false;
+    const t = (message as { t: string }).t;
+    const out = t === "hello" ? { ...message, pid: process.pid } : message;
+    const sent =
+      to.stdin.write(`${JSON.stringify(out)}\n`) ||
+      (await new Promise<boolean>((resolve) => {
+        const settle = (ok: boolean) => () => {
+          to.stdin.off("drain", drained);
+          to.stdin.off("close", lost);
+          to.stdin.off("error", lost);
+          to.off("close", lost);
+          resolve(ok);
+        };
+        const drained = settle(true);
+        const lost = settle(false);
+        to.stdin.on("drain", drained);
+        to.stdin.on("close", lost);
+        to.stdin.on("error", lost);
+        to.on("close", lost);
+      }));
+    if (sent && t === "done") doneTo = to;
+    return sent && (t === "done" || child === to);
   });
 
   ipcMain.handle("grytrs-close", () => {
-    if (!GRYTRS_HANDOVER) return;
-    child?.stdin.end();
+    const to = child;
+    if (!GRYTRS_HANDOVER || !to) return;
+    child = null;
+    to.stdin.end();
   });
 
   // GrytRS waits for this process to exit before it uninstalls it.
   ipcMain.handle("grytrs-finish", () => {
-    if (!GRYTRS_HANDOVER || !child) return;
-    child.stdin.end();
+    const to = doneTo;
+    if (!GRYTRS_HANDOVER || !to) return false;
+    doneTo = null;
+    if (child === to) child = null;
+    to.stdin.end();
     app.setLoginItemSettings({ openAtLogin: false });
     setTimeout(quit, 500);
+    return true;
   });
 }

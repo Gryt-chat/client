@@ -96,6 +96,109 @@ export function addedToEveryDm(results: readonly { outcome: string }[] | null): 
   return results !== null && results.every((r) => r.outcome === "added" || r.outcome === "added_by_other");
 }
 
-export function everyServerSignedIn(servers: readonly { signedIn: boolean }[], handedOver: number): boolean {
-  return servers.length === handedOver && servers.every((s) => s.signedIn);
+/** Whether GrytRS confirmed every handed-over host as signed in, by name rather than by count. */
+export function everyServerSignedIn(hosts: readonly string[], confirmed: readonly { host: string; signedIn: boolean }[]): boolean {
+  return hosts.every((h) => {
+    const mine = confirmed.filter((s) => s.host === h);
+    return mine.length > 0 && mine.every((s) => s.signedIn);
+  });
+}
+
+export type HandoverStep = "installing" | "starting" | "saving" | "signing_in" | "adding" | "history" | "retiring";
+
+export type HandoverResult =
+  | { kind: "moved" }
+  | { kind: "needs_second_account" }
+  | { kind: "not_in_dms"; servers: string[] }
+  | { kind: "retired_without_grytrs"; retired: string[] }
+  | { kind: "failed"; reason: string };
+
+export type ToGrytRS = { t: string } & Record<string, unknown>;
+
+export type HandoverRun = {
+  hosts: readonly string[];
+  start(): Promise<boolean>;
+  next(within: number): Promise<FromGrytRS | "exit" | "timeout">;
+  send(m: ToGrytRS): Promise<boolean>;
+  close(): Promise<void>;
+  finish(): Promise<boolean>;
+  onStep(step: HandoverStep): void;
+  opening(): Promise<ToGrytRS[]>;
+  approveSignIn(userCode: string, binding: string): Promise<void>;
+  sendHistory(): Promise<void>;
+  addDevice(host: string, deviceId: string): Promise<readonly { outcome: string }[] | null>;
+  retire(host: string): Promise<void>;
+};
+
+/** Runs the lines after GrytRS starts. Electron retires only when every handed-over host is signed in and GrytRS is in every DM there. */
+export async function runHandover(run: HandoverRun): Promise<HandoverResult> {
+  let result: HandoverResult;
+  try {
+    result = await handOver(run);
+  } catch (e) {
+    console.warn("[GrytRS] The move stopped:", e instanceof Error ? e.message : "unknown error");
+    result = { kind: "failed", reason: "other" };
+  }
+  if (result.kind !== "moved") await run.close().catch(() => undefined);
+  return result;
+}
+
+async function handOver(run: HandoverRun): Promise<HandoverResult> {
+  if (!(await run.start())) return { kind: "failed", reason: "not_started" };
+  const hello = await run.next(60_000);
+  if (typeof hello !== "object" || hello.t !== "hello") return { kind: "failed", reason: "no_hello" };
+  for (const line of await run.opening()) {
+    if (!(await run.send(line))) return { kind: "failed", reason: "closed" };
+  }
+
+  run.onStep("saving");
+  const addedTo = new Set<string>();
+  const adding: Promise<unknown>[] = [];
+  for (;;) {
+    const m = await run.next(10 * 60_000);
+    if (m === "exit") return { kind: "failed", reason: "closed" };
+    if (m === "timeout") return { kind: "failed", reason: "timeout" };
+    switch (m.t) {
+      case "signIn":
+        run.onStep("signing_in");
+        await run.approveSignIn(m.userCode, m.binding);
+        break;
+      case "saved":
+        run.onStep("history");
+        void (m.case === "same" ? run.send({ t: "historyEnd" }) : run.sendHistory()).catch(() => run.send({ t: "historyEnd" }));
+        break;
+      case "device": {
+        run.onStep("adding");
+        const { host, deviceId } = m;
+        adding.push(
+          run
+            .addDevice(host, deviceId)
+            .then((results) => {
+              if (addedToEveryDm(results)) addedTo.add(host);
+            })
+            .catch((e: unknown) => console.warn("[GrytRS] Couldn't add GrytRS to the DMs on", host, e)),
+        );
+        break;
+      }
+      case "full":
+        break;
+      case "confirmed": {
+        await Promise.all(adding);
+        if (!everyServerSignedIn(run.hosts, m.servers)) return { kind: "failed", reason: "not_signed_in" };
+        const missing = serversWithoutGrytRS(run.hosts, addedTo);
+        if (missing.length) return { kind: "not_in_dms", servers: missing };
+        run.onStep("retiring");
+        const retired: string[] = [];
+        for (const host of run.hosts) {
+          await run.retire(host);
+          retired.push(host);
+          if (!(await run.send({ t: "retired", host }))) return { kind: "retired_without_grytrs", retired };
+        }
+        if (!(await run.send({ t: "done" })) || !(await run.finish())) return { kind: "retired_without_grytrs", retired };
+        return { kind: "moved" };
+      }
+      case "failed":
+        return { kind: "failed", reason: m.reason };
+    }
+  }
 }
