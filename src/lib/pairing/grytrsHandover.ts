@@ -7,6 +7,7 @@ import { ownDeviceAdder, ownMlsDevices, removeOwnMlsDevice } from "@/socket/src/
 
 import { getElectronAPI } from "../electron";
 import {
+  addedToEveryDm,
   everyServerSignedIn,
   type FromGrytRS,
   globalForGrytRS,
@@ -142,19 +143,21 @@ export async function moveToGrytRS(options: {
     });
 
     options.onStep("saving");
-    let same = false;
     const addedTo = new Set<string>();
     const adding: Promise<unknown>[] = [];
     for (;;) {
       const m = await next(10 * 60_000);
-      if (m === "exit" || m === "timeout") return { kind: "failed", reason: m === "exit" ? "closed" : "timeout" };
+      if (m === "exit") return { kind: "failed", reason: "closed" };
+      if (m === "timeout") {
+        await api.close();
+        return { kind: "failed", reason: "timeout" };
+      }
       switch (m.t) {
         case "signIn":
           options.onStep("signing_in");
           if (account) await approveSignIn(account, m.userCode, m.binding);
           break;
         case "saved":
-          same = m.case === "same";
           options.onStep("history");
           void (m.case === "same" ? send({ t: "historyEnd" }) : sendHistory(send)).catch(() => send({ t: "historyEnd" }));
           break;
@@ -164,9 +167,7 @@ export async function moveToGrytRS(options: {
           adding.push(
             (async () => {
               const adder = ownDeviceAdder(host);
-              if (!adder) throw new Error("no DM session here");
-              const results = await adder.addOwnDevice(deviceId);
-              if (results.every((r) => r.outcome !== "failed")) addedTo.add(host);
+              if (addedToEveryDm(adder ? await adder.addOwnDevice(deviceId) : null)) addedTo.add(host);
             })().catch((e: unknown) => console.warn("[GrytRS] Couldn't add GrytRS to the DMs on", host, e)),
           );
           break;
@@ -180,7 +181,7 @@ export async function moveToGrytRS(options: {
             return { kind: "failed", reason: "not_signed_in" };
           }
           const hosts = m.servers.map((s) => s.host);
-          const missing = serversWithoutGrytRS(same, hosts, addedTo);
+          const missing = serversWithoutGrytRS(hosts, addedTo);
           if (missing.length) {
             await api.close();
             return { kind: "not_in_dms", servers: missing };

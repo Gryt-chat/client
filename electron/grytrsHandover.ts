@@ -34,7 +34,7 @@ export function registerGrytRSHandover(getWindow: () => BrowserWindow | null, qu
     const exe = await findGrytRS();
     if (!exe) return false;
     // stderr is GrytRS's log; a pipe nobody reads would fill and stall it.
-    const started = spawn(exe, ["--import-from-electron"], { stdio: ["pipe", "pipe", "ignore"], windowsHide: true });
+    const started = spawn(exe, ["--import-from-electron"], { stdio: ["pipe", "pipe", "ignore"], windowsHide: true, detached: true });
     child = started;
     const lines = splitLines((line) => {
       try {
