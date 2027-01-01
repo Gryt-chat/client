@@ -4,6 +4,8 @@ import type { HistoryRecord } from "@gryt/crypto";
 /* The Electron side of the GrytRS handover lines (docs/HANDOVER.md in Gryt-chat/grytrs). */
 
 export const HANDOVER_PROTOCOL = 1;
+// Placeholder that refuses every GrytRS: set it to the first release carrying all the handover fixes.
+export const MIN_GRYTRS_FOR_HANDOVER = "99.0.0";
 const MAX_RECORDS = 1000;
 const MAX_BATCH_BYTES = 2 << 20;
 
@@ -94,6 +96,37 @@ export function serversWithoutGrytRS(hosts: readonly string[], addedTo: Readonly
 /** Whether adding GrytRS's device on a server got it into every DM there. No DM session or any failed group means no. */
 export function addedToEveryDm(results: readonly { outcome: string }[] | null): boolean {
   return results !== null && results.every((r) => r.outcome === "added" || r.outcome === "added_by_other");
+}
+
+function versionParts(v: string): { core: number[]; pre: string[] } | null {
+  const m = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+.*)?$/.exec(v.trim());
+  return m ? { core: [Number(m[1]), Number(m[2]), Number(m[3])], pre: m[4] ? m[4].split(".") : [] } : null;
+}
+
+/** Semver order, where 1.2.0-beta.1 is older than 1.2.0. Anything unreadable is too old. */
+export function grytrsAtLeast(version: string, min: string): boolean {
+  const a = versionParts(version);
+  const b = versionParts(min);
+  if (!a || !b) return false;
+  for (let i = 0; i < 3; i++) if (a.core[i] !== b.core[i]) return a.core[i] > b.core[i];
+  if (!a.pre.length || !b.pre.length) return !a.pre.length;
+  for (let i = 0; i < Math.max(a.pre.length, b.pre.length); i++) {
+    const x = a.pre[i];
+    const y = b.pre[i];
+    if (x === undefined || y === undefined) return y === undefined;
+    if (x === y) continue;
+    const nx = /^\d+$/.test(x) ? Number(x) : null;
+    const ny = /^\d+$/.test(y) ? Number(y) : null;
+    if (nx !== null && ny !== null) return nx > ny;
+    if (nx !== null || ny !== null) return ny !== null;
+    return x > y;
+  }
+  return true;
+}
+
+/** Whether this installed GrytRS can take the handover. */
+export function readyForHandover(found: { version: string | null; protocol?: number }, min = MIN_GRYTRS_FOR_HANDOVER): boolean {
+  return found.version !== null && (found.protocol ?? 0) >= HANDOVER_PROTOCOL && grytrsAtLeast(found.version, min);
 }
 
 /** Whether GrytRS confirmed every handed-over host as signed in, by name rather than by count. */

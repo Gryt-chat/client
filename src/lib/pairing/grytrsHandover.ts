@@ -14,6 +14,7 @@ import {
   type HandoverStep,
   historyBatches,
   readGrytRSLine,
+  readyForHandover,
   runHandover,
   type ToGrytRS,
   userForGrytRS,
@@ -110,13 +111,13 @@ export async function moveToGrytRS(options: {
   if (!electron || !api) return { kind: "failed", reason: "unavailable" };
   const mine = await ownFingerprint();
   let found = await api.find(mine);
-  if (!found) {
+  if (!found || !readyForHandover(found)) {
     options.onStep("installing");
-    await api.install();
+    await api.install().catch((e: unknown) => console.warn("[GrytRS] Couldn't install or update GrytRS:", e instanceof Error ? e.message : e));
     found = await api.find(mine);
   }
   if (!found) return { kind: "failed", reason: "not_installed" };
-  if (found.version === null || found.protocol < HANDOVER_PROTOCOL) return { kind: "failed", reason: "too_old" };
+  if (found.version === null || !readyForHandover(found)) return { kind: "failed", reason: "grytrs_too_old" };
   if (found.case === "other" && !options.secondAccount) return { kind: "needs_second_account" };
 
   const newAccount = found.case === "other";

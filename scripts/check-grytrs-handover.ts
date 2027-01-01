@@ -9,9 +9,12 @@ import {
   everyServerSignedIn,
   type FromGrytRS,
   globalForGrytRS,
+  grytrsAtLeast,
   type HandoverRun,
   historyBatches,
+  MIN_GRYTRS_FOR_HANDOVER,
   readGrytRSLine,
+  readyForHandover,
   runHandover,
   serversWithoutGrytRS,
   userForGrytRS,
@@ -41,6 +44,23 @@ check("lines from GrytRS are read, and unknown ones skipped", () => {
   assert.equal(readGrytRSLine({ t: "signIn", userCode: "", binding: "b" }), null);
   assert.equal(readGrytRSLine({ t: "later" }), null);
   assert.equal(readGrytRSLine("hello"), null);
+});
+
+check("Electron hands over only to a GrytRS at or past the minimum version", () => {
+  const min = "1.1.30";
+  assert.ok(!readyForHandover({ version: "1.1.29", protocol: 1 }, min));
+  assert.ok(!readyForHandover({ version: "1.1.30-beta.2", protocol: 1 }, min));
+  assert.ok(readyForHandover({ version: "1.1.30", protocol: 1 }, min));
+  assert.ok(readyForHandover({ version: "1.2.0", protocol: 1 }, min));
+  assert.ok(readyForHandover({ version: "1.10.0", protocol: 1 }, min));
+  assert.ok(!readyForHandover({ version: "1.2.0", protocol: 0 }, min));
+  assert.ok(!readyForHandover({ version: null }, min));
+  assert.ok(!readyForHandover({ version: "1.2", protocol: 1 }, min));
+  assert.ok(!readyForHandover({ version: "1.1.29", protocol: 1 }));
+  assert.ok(grytrsAtLeast("1.10.0", "1.9.0"));
+  assert.ok(grytrsAtLeast("1.2.0-beta.10", "1.2.0-beta.9"));
+  assert.ok(!grytrsAtLeast("1.2.0-beta.9", "1.2.0-beta.10"));
+  assert.ok(grytrsAtLeast(MIN_GRYTRS_FOR_HANDOVER, MIN_GRYTRS_FOR_HANDOVER));
 });
 
 check("tokens never go to GrytRS", () => {
