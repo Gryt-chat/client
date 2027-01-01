@@ -117,7 +117,7 @@ check("stdout is split into lines, and an oversized one dropped", () => {
 });
 
 type Line = FromGrytRS | "exit" | "timeout";
-type Fake = { sent: string[]; retired: string[]; closed: number; finished: number; forgot: number };
+type Fake = { sent: string[]; retired: string[]; closed: number; finished: number };
 
 const HOSTS = ["a.example", "b.example"];
 const hello: Line = { t: "hello", version: "1.2.0" };
@@ -126,7 +126,7 @@ const devices = (...hosts: string[]): Line[] => hosts.map((host) => ({ t: "devic
 const added = [{ outcome: "added" }, { outcome: "added_by_other" }];
 
 function fakeRun(lines: Line[], over: Partial<HandoverRun> & { sendFails?: (t: string, host?: string) => boolean } = {}): { run: HandoverRun; fake: Fake } {
-  const fake: Fake = { sent: [], retired: [], closed: 0, finished: 0, forgot: 0 };
+  const fake: Fake = { sent: [], retired: [], closed: 0, finished: 0 };
   const queue = [...lines];
   const run: HandoverRun = {
     hosts: HOSTS,
@@ -152,7 +152,6 @@ function fakeRun(lines: Line[], over: Partial<HandoverRun> & { sendFails?: (t: s
     },
     addDevice: async () => added,
     retire: async (host, grytrsDevice) => void fake.retired.push(grytrsDevice === `d-${host}` ? host : `${host} with ${grytrsDevice}`),
-    forgetRetired: () => void (fake.forgot += 1),
     ...over,
   };
   return { run, fake };
@@ -162,7 +161,6 @@ function stayed(fake: Fake) {
   assert.deepEqual(fake.retired, []);
   assert.ok(!fake.sent.some((s) => s.startsWith("retired") || s === "done"));
   assert.equal(fake.finished, 0);
-  assert.equal(fake.forgot, 0);
   assert.equal(fake.closed, 1);
 }
 
@@ -173,7 +171,6 @@ const runs: [string, () => Promise<void>][] = [
     assert.deepEqual(fake.retired, HOSTS);
     assert.deepEqual(fake.sent.slice(-3), ["retired a.example", "retired b.example", "done"]);
     assert.equal(fake.finished, 1);
-    assert.equal(fake.forgot, 1);
     assert.equal(fake.closed, 0);
   }],
   ["one failed group keeps Electron", async () => {
@@ -231,6 +228,15 @@ const runs: [string, () => Promise<void>][] = [
     });
     assert.deepEqual(await runHandover(run), { kind: "moved" });
     assert.deepEqual(fake.retired, HOSTS);
+  }],
+  ["after a moved run, a retry with the same GrytRS devices still finishes", async () => {
+    const saved = new Map<string, string>();
+    const lines = (): Line[] => [hello, { t: "saved", case: "same" }, ...devices(...HOSTS), confirmed()];
+    const first = fakeRun(lines(), { retire: async (host, grytrsDevice) => void saved.set(host, grytrsDevice) });
+    assert.deepEqual(await runHandover(first.run), { kind: "moved" });
+    const retry = fakeRun(lines(), { retiredBefore: new Map(saved), addDevice: async () => [{ outcome: "failed" }] });
+    assert.deepEqual(await runHandover(retry.run), { kind: "moved" });
+    assert.deepEqual(retry.fake.retired, HOSTS);
   }],
   ...(
     [

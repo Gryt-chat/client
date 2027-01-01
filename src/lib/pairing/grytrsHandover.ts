@@ -183,7 +183,6 @@ export async function moveToGrytRS(options: {
         return adder ? adder.addOwnDevice(deviceId) : null;
       },
       retire: retireHere,
-      forgetRetired: () => localStorage.removeItem(RETIRED_KEY),
     });
   } finally {
     offLine();

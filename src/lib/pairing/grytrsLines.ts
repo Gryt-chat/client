@@ -163,7 +163,6 @@ export type HandoverRun = {
   sendHistory(): Promise<void>;
   addDevice(host: string, deviceId: string): Promise<readonly { outcome: string }[] | null>;
   retire(host: string, grytrsDevice: string): Promise<void>;
-  forgetRetired(): void;
 };
 
 /** Runs the lines after GrytRS starts. Electron retires only when every handed-over host is signed in and GrytRS is in every DM there. */
@@ -236,7 +235,6 @@ async function handOver(run: HandoverRun): Promise<HandoverResult> {
           if (!(await run.send({ t: "retired", host }))) return { kind: "retired_without_grytrs", retired };
         }
         if (!(await run.send({ t: "done" })) || !(await run.finish())) return { kind: "retired_without_grytrs", retired };
-        run.forgetRetired();
         return { kind: "moved" };
       }
       case "failed":
