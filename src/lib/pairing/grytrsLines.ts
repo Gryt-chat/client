@@ -86,9 +86,9 @@ export function historyBatches(records: readonly HistoryRecord[]): HistoryRecord
   return out;
 }
 
-/** Where Electron may retire its device: everywhere when GrytRS already was this person, else only where GrytRS got into the DMs. */
-export function hostsToRetire(same: boolean, hosts: readonly string[], addedTo: ReadonlySet<string>): string[] {
-  return same ? [...hosts] : hosts.filter((h) => addedTo.has(h));
+/** Servers where GrytRS isn't in the DMs yet. Electron moves only when this is empty, or nobody's desktop would be left in them. */
+export function serversWithoutGrytRS(same: boolean, hosts: readonly string[], addedTo: ReadonlySet<string>): string[] {
+  return same ? [] : hosts.filter((h) => !addedTo.has(h));
 }
 
 export function everyServerSignedIn(servers: readonly { signedIn: boolean }[], handedOver: number): boolean {
