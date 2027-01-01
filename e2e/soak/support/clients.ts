@@ -164,7 +164,7 @@ async function joinCall(
     });
   }
   if (process.env.GRYT_SOAK_OWN_TRANSPORT === "1") {
-    await context.addInitScript(() => localStorage.setItem("gryt.ownAudioTransport", "1"));
+    await context.addInitScript(() => localStorage.setItem("gryt.voiceTransport", "1"));
   }
   // Hiding ours isn't enough when the SFU advertises a LAN address too: drop its private candidates as well.
   if (group.hideLocal) {

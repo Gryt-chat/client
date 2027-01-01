@@ -15,7 +15,7 @@ import { useSettings } from "@/settings";
 import { isMacAppStoreBuild, isMacDesktop } from "../../../../lib/electron";
 import { startDesktopNativeAudio } from "./desktopNativeVoice";
 import { firstShareKey, shareMeta, useShareWindowsVersion } from "./shareWindows";
-import { ownTransportOn, ownVideoOn, storedFlag } from "./transportFlags";
+import { dropOldTransportFlags, ownTransportOn, ownVideoOn, storedFlag, VOICE_TRANSPORT_KEY } from "./transportFlags";
 
 /** The phone's native engine on the Mac desktop, through gryt-voice (GRYT-1837): beta only, and not the store
     build, which can't ship it. `localStorage["gryt.nativeVoice"]` = "1" or "0" overrides. */
@@ -23,6 +23,7 @@ function nativeVoiceOn(): boolean {
   if (!isMacDesktop() || isMacAppStoreBuild()) return false;
   return storedFlag("gryt.nativeVoice", IS_BETA_BUILD);
 }
+dropOldTransportFlags();
 const ownVideo = ownVideoOn();
 let newVoice = ownTransportOn();
 let nativeAudio = nativeVoiceOn();
@@ -46,7 +47,7 @@ export function useNewVoice(): boolean {
 
 export function setNewVoice(on: boolean): void {
   try {
-    localStorage.setItem("gryt.ownAudioTransport", on ? "1" : "0");
+    localStorage.setItem(VOICE_TRANSPORT_KEY, on ? "1" : "0");
     localStorage.setItem("gryt.nativeVoice", on ? "1" : "0");
   } catch {
     // Storage blocked: the switch still holds until Gryt closes.
