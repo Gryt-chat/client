@@ -97,7 +97,7 @@ check("stdout is split into lines, and an oversized one dropped", () => {
 });
 
 type Line = FromGrytRS | "exit" | "timeout";
-type Fake = { sent: string[]; retired: string[]; closed: number; finished: number };
+type Fake = { sent: string[]; retired: string[]; closed: number; finished: number; forgot: number };
 
 const HOSTS = ["a.example", "b.example"];
 const hello: Line = { t: "hello", version: "1.2.0" };
@@ -106,11 +106,11 @@ const devices = (...hosts: string[]): Line[] => hosts.map((host) => ({ t: "devic
 const added = [{ outcome: "added" }, { outcome: "added_by_other" }];
 
 function fakeRun(lines: Line[], over: Partial<HandoverRun> & { sendFails?: (t: string, host?: string) => boolean } = {}): { run: HandoverRun; fake: Fake } {
-  const fake: Fake = { sent: [], retired: [], closed: 0, finished: 0 };
+  const fake: Fake = { sent: [], retired: [], closed: 0, finished: 0, forgot: 0 };
   const queue = [...lines];
   const run: HandoverRun = {
     hosts: HOSTS,
-    retiredBefore: [],
+    retiredBefore: new Map(),
     start: async () => true,
     next: async () => queue.shift() ?? "exit",
     send: async (m) => {
@@ -131,7 +131,8 @@ function fakeRun(lines: Line[], over: Partial<HandoverRun> & { sendFails?: (t: s
       fake.sent.push("history", "historyEnd");
     },
     addDevice: async () => added,
-    retire: async (host) => void fake.retired.push(host),
+    retire: async (host, grytrsDevice) => void fake.retired.push(grytrsDevice === `d-${host}` ? host : `${host} with ${grytrsDevice}`),
+    forgetRetired: () => void (fake.forgot += 1),
     ...over,
   };
   return { run, fake };
@@ -141,6 +142,7 @@ function stayed(fake: Fake) {
   assert.deepEqual(fake.retired, []);
   assert.ok(!fake.sent.some((s) => s.startsWith("retired") || s === "done"));
   assert.equal(fake.finished, 0);
+  assert.equal(fake.forgot, 0);
   assert.equal(fake.closed, 1);
 }
 
@@ -151,6 +153,7 @@ const runs: [string, () => Promise<void>][] = [
     assert.deepEqual(fake.retired, HOSTS);
     assert.deepEqual(fake.sent.slice(-3), ["retired a.example", "retired b.example", "done"]);
     assert.equal(fake.finished, 1);
+    assert.equal(fake.forgot, 1);
     assert.equal(fake.closed, 0);
   }],
   ["one failed group keeps Electron", async () => {
@@ -201,14 +204,31 @@ const runs: [string, () => Promise<void>][] = [
     assert.deepEqual(await runHandover(run), { kind: "moved" });
     assert.ok(fake.sent.indexOf("history") >= 0 && fake.sent.indexOf("history") < fake.sent.indexOf("retired a.example"));
   }],
-  ["hosts an earlier run retired on count as added, since a removed device can't add anyone", async () => {
+  ["a host retired before counts for the same GrytRS device, since a removed device can't add anyone", async () => {
     const { run, fake } = fakeRun([hello, { t: "saved", case: "same" }, ...devices(...HOSTS), confirmed()], {
-      retiredBefore: ["a.example"],
+      retiredBefore: new Map([["a.example", "d-a.example"]]),
       addDevice: async (host) => (host === "a.example" ? [{ outcome: "failed" }] : added),
     });
     assert.deepEqual(await runHandover(run), { kind: "moved" });
     assert.deepEqual(fake.retired, HOSTS);
   }],
+  ...(
+    [
+      ["full", [...devices("b.example"), { t: "full", host: "a.example" }]],
+      ["no device line", devices("b.example")],
+      ["a different device id", [{ t: "device", host: "a.example", deviceId: "d-new" }, ...devices("b.example")]],
+    ] as [string, Line[]][]
+  ).map(([what, lines]): [string, () => Promise<void>] => [
+    `a host retired before doesn't count when GrytRS sends ${what} for it`,
+    async () => {
+      const { run, fake } = fakeRun([hello, { t: "saved", case: "fresh" }, ...lines, confirmed()], {
+        retiredBefore: new Map([["a.example", "d-a.example"]]),
+        addDevice: async (host) => (host === "a.example" ? [{ outcome: "failed" }] : added),
+      });
+      assert.deepEqual(await runHandover(run), { kind: "not_in_dms", servers: ["a.example"] });
+      stayed(fake);
+    },
+  ]),
   ["a timeout keeps Electron and closes", async () => {
     const { run, fake } = fakeRun([hello, { t: "saved", case: "fresh" }, ...devices(...HOSTS), "timeout", confirmed()]);
     assert.deepEqual(await runHandover(run), { kind: "failed", reason: "timeout" });

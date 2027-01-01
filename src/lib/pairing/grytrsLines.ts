@@ -117,8 +117,8 @@ export type ToGrytRS = { t: string } & Record<string, unknown>;
 
 export type HandoverRun = {
   hosts: readonly string[];
-  /** Hosts an earlier run retired this device on, which it did only once GrytRS was in every DM there. */
-  retiredBefore: readonly string[];
+  /** Host to the GrytRS device an earlier run added before retiring this device there. */
+  retiredBefore: ReadonlyMap<string, string>;
   start(): Promise<boolean>;
   next(within: number): Promise<FromGrytRS | "exit" | "timeout">;
   send(m: ToGrytRS): Promise<boolean>;
@@ -129,7 +129,8 @@ export type HandoverRun = {
   approveSignIn(userCode: string, binding: string): Promise<void>;
   sendHistory(): Promise<void>;
   addDevice(host: string, deviceId: string): Promise<readonly { outcome: string }[] | null>;
-  retire(host: string): Promise<void>;
+  retire(host: string, grytrsDevice: string): Promise<void>;
+  forgetRetired(): void;
 };
 
 /** Runs the lines after GrytRS starts. Electron retires only when every handed-over host is signed in and GrytRS is in every DM there. */
@@ -155,6 +156,7 @@ async function handOver(run: HandoverRun): Promise<HandoverResult> {
 
   run.onStep("saving");
   const addedTo = new Set<string>();
+  const deviceOn = new Map<string, string>();
   const adding: Promise<unknown>[] = [];
   let history: Promise<unknown> = Promise.resolve();
   for (;;) {
@@ -173,6 +175,7 @@ async function handOver(run: HandoverRun): Promise<HandoverResult> {
       case "device": {
         run.onStep("adding");
         const { host, deviceId } = m;
+        deviceOn.set(host, deviceId);
         adding.push(
           run
             .addDevice(host, deviceId)
@@ -188,16 +191,19 @@ async function handOver(run: HandoverRun): Promise<HandoverResult> {
       case "confirmed": {
         await Promise.all([...adding, history]);
         if (!everyServerSignedIn(run.hosts, m.servers)) return { kind: "failed", reason: "not_signed_in" };
-        const missing = serversWithoutGrytRS(run.hosts, new Set([...addedTo, ...run.retiredBefore]));
+        // A removed device can't add anyone, so a host retired before counts only for the same GrytRS device.
+        const sameDevice = run.hosts.filter((h) => deviceOn.has(h) && run.retiredBefore.get(h) === deviceOn.get(h));
+        const missing = serversWithoutGrytRS(run.hosts, new Set([...addedTo, ...sameDevice]));
         if (missing.length) return { kind: "not_in_dms", servers: missing };
         run.onStep("retiring");
         const retired: string[] = [];
         for (const host of run.hosts) {
-          await run.retire(host);
+          await run.retire(host, deviceOn.get(host) ?? "");
           retired.push(host);
           if (!(await run.send({ t: "retired", host }))) return { kind: "retired_without_grytrs", retired };
         }
         if (!(await run.send({ t: "done" })) || !(await run.finish())) return { kind: "retired_without_grytrs", retired };
+        run.forgetRetired();
         return { kind: "moved" };
       }
       case "failed":

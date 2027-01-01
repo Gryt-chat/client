@@ -67,32 +67,33 @@ async function sendHistory(send: (m: ToGrytRS) => Promise<boolean>): Promise<voi
 
 const RETIRED_KEY = "gryt_grytrs_retired_on";
 
-function storedRetired(): string[] {
+function storedRetired(): Record<string, string> {
   try {
-    const hosts: unknown = JSON.parse(localStorage.getItem(RETIRED_KEY) ?? "[]");
-    return Array.isArray(hosts) ? hosts.filter((h): h is string => typeof h === "string") : [];
+    const saved: unknown = JSON.parse(localStorage.getItem(RETIRED_KEY) ?? "{}");
+    if (typeof saved !== "object" || saved === null || Array.isArray(saved)) return {};
+    return Object.fromEntries(Object.entries(saved).filter((e): e is [string, string] => typeof e[1] === "string" && e[1] !== ""));
   } catch {
-    return [];
+    return {};
   }
 }
 
-/** Stored hosts where the server says this device is gone; a failed lookup doesn't count. */
-async function retiredBefore(hosts: readonly string[]): Promise<string[]> {
-  const stored = storedRetired().filter((h) => hosts.includes(h));
+/** Saved hosts where the server says this device is gone; a failed lookup doesn't count. */
+async function retiredBefore(hosts: readonly string[]): Promise<Map<string, string>> {
+  const saved = Object.entries(storedRetired()).filter(([h]) => hosts.includes(h));
   const gone = await Promise.all(
-    stored.map(async (h) => {
+    saved.map(async ([h]) => {
       const answer = await ownMlsDevices(h).catch(() => null);
       return answer?.kind === "removed" || (answer?.kind === "devices" && !answer.devices.some((d) => d.thisDevice));
     }),
   );
-  return stored.filter((_, i) => gone[i]);
+  return new Map(saved.filter((_, i) => gone[i]));
 }
 
-async function retireHere(host: string): Promise<void> {
+async function retireHere(host: string, grytrsDevice: string): Promise<void> {
   const answer = await ownMlsDevices(host).catch(() => null);
   const me = answer?.kind === "devices" ? answer.devices.find((d) => d.thisDevice) : undefined;
   if (me) {
-    localStorage.setItem(RETIRED_KEY, JSON.stringify([...new Set([...storedRetired(), host])]));
+    localStorage.setItem(RETIRED_KEY, JSON.stringify({ ...storedRetired(), [host]: grytrsDevice }));
     await removeOwnMlsDevice(host, me.deviceId).catch((e: unknown) => console.warn("[GrytRS] Couldn't retire this device on", host, e));
   }
 }
@@ -181,6 +182,7 @@ export async function moveToGrytRS(options: {
         return adder ? adder.addOwnDevice(deviceId) : null;
       },
       retire: retireHere,
+      forgetRetired: () => localStorage.removeItem(RETIRED_KEY),
     });
   } finally {
     offLine();
