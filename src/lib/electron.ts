@@ -372,6 +372,18 @@ export interface ElectronAPI {
   openExternal(url: string): void;
   /** Quits for real, rather than closing to the tray: Linux often has no tray to quit from. */
   quit(): void;
+  /** Moving to GrytRS (docs/HANDOVER.md in Gryt-chat/grytrs). Missing on older builds. */
+  grytrs?: {
+    /** Null when GrytRS isn't installed; a null version from one too old to hand over to. */
+    find(mine: string): Promise<{ version: string; case: "fresh" | "same" | "other"; protocol: number } | { version: null } | null>;
+    install(): Promise<void>;
+    start(): Promise<boolean>;
+    send(message: { t: string } & Record<string, unknown>): Promise<boolean>;
+    close(): Promise<void>;
+    finish(): Promise<void>;
+    onLine(callback: (message: unknown) => void): () => void;
+    onExit(callback: (code: number | null) => void): () => void;
+  };
   loadUserData(userId: string): Promise<Record<string, unknown>>;
   saveUserData(userId: string, data: Record<string, unknown>): void;
   setUserData(userId: string, key: string, value: unknown): void;

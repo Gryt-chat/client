@@ -110,6 +110,7 @@ import {
   saveGlobalStore,
   setGlobalValue,
 } from "./globalStore";
+import { registerGrytRSHandover } from "./grytrsHandover";
 import { connectHelper } from "./helperChannel";
 import {
   helperOffer,
@@ -3149,6 +3150,11 @@ if (!gotSingleInstanceLock) {
         "get-app-version",
         () => app.getVersion()
       );
+
+      registerGrytRSHandover(() => mainWindow, () => {
+        isQuitting = true;
+        app.quit();
+      });
 
       registerVoiceHelper(voiceHelperPath({
         platform: process.platform,

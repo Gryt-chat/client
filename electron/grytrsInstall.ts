@@ -79,6 +79,25 @@ export function fileMatches(file: ManifestFile, bytes: Buffer): boolean {
   return createHash("sha512").update(bytes).digest("base64") === file.sha512;
 }
 
+/** Feeds stdout chunks in and calls `line` for each whole line, dropping any past 4 MiB. */
+export function splitLines(line: (text: string) => void, max = 4 << 20): (chunk: Buffer) => void {
+  let held = Buffer.alloc(0);
+  let skipping = false;
+  return (chunk) => {
+    held = Buffer.concat([held, chunk]);
+    for (let end = held.indexOf(10); end >= 0; end = held.indexOf(10)) {
+      const text = held.subarray(0, end).toString("utf8").trim();
+      held = held.subarray(end + 1);
+      if (!skipping && text) line(text);
+      skipping = false;
+    }
+    if (held.length > max) {
+      held = Buffer.alloc(0);
+      skipping = true;
+    }
+  };
+}
+
 export function parseStatus(output: string): GrytRSStatus | null {
   for (const line of output.split(/\r?\n/)) {
     let v: Partial<GrytRSStatus>;

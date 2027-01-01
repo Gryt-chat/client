@@ -30,6 +30,7 @@ jobs:
       - run: yarn test:taskbar-pin
       - run: yarn test:update-feed-pin
       - run: yarn test:grytrs-install
+      - run: yarn test:grytrs-handover
       # A newer release has to replace a download that is waiting or still running,
       # so one press installs the newest. Nothing else here runs that sequence.
       - run: yarn test:update-supersede

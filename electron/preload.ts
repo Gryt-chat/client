@@ -527,6 +527,25 @@ contextBridge.exposeInMainWorld("electronAPI", {
     ipcRenderer.send("quit-app");
   },
 
+  grytrs: {
+    find: (mine: string) => ipcRenderer.invoke("grytrs-find", mine),
+    install: () => ipcRenderer.invoke("grytrs-install"),
+    start: () => ipcRenderer.invoke("grytrs-start"),
+    send: (message: unknown) => ipcRenderer.invoke("grytrs-send", message),
+    close: () => ipcRenderer.invoke("grytrs-close"),
+    finish: () => ipcRenderer.invoke("grytrs-finish"),
+    onLine(callback: (message: unknown) => void) {
+      const handler = (_event: unknown, message: unknown) => callback(message);
+      ipcRenderer.on("grytrs-line", handler);
+      return () => ipcRenderer.removeListener("grytrs-line", handler);
+    },
+    onExit(callback: (code: number | null) => void) {
+      const handler = (_event: unknown, code: number | null) => callback(code);
+      ipcRenderer.on("grytrs-exit", handler);
+      return () => ipcRenderer.removeListener("grytrs-exit", handler);
+    },
+  },
+
   onAuthCallback(callback: (url: string) => void) {
     const handler = (_event: Electron.IpcRendererEvent, url: string) =>
       callback(url);
