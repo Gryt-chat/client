@@ -380,7 +380,8 @@ export interface ElectronAPI {
     start(): Promise<boolean>;
     send(message: { t: string } & Record<string, unknown>): Promise<boolean>;
     close(): Promise<void>;
-    finish(): Promise<void>;
+    /** False when GrytRS never got `done`, so nothing quits. */
+    finish(): Promise<boolean>;
     onLine(callback: (message: unknown) => void): () => void;
     onExit(callback: (code: number | null) => void): () => void;
   };

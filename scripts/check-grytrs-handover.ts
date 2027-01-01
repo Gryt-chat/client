@@ -4,7 +4,21 @@
 import assert from "node:assert/strict";
 
 import { splitLines } from "../electron/grytrsInstall.ts";
-import { addedToEveryDm, everyServerSignedIn, globalForGrytRS, historyBatches, readGrytRSLine, serversWithoutGrytRS, userForGrytRS } from "../src/lib/pairing/grytrsLines.ts";
+import {
+  addedToEveryDm,
+  everyServerSignedIn,
+  type FromGrytRS,
+  globalForGrytRS,
+  grytrsAtLeast,
+  type HandoverRun,
+  historyBatches,
+  MIN_GRYTRS_FOR_HANDOVER,
+  readGrytRSLine,
+  readyForHandover,
+  runHandover,
+  serversWithoutGrytRS,
+  userForGrytRS,
+} from "../src/lib/pairing/grytrsLines.ts";
 
 let failures = 0;
 function check(name: string, run: () => void) {
@@ -32,6 +46,23 @@ check("lines from GrytRS are read, and unknown ones skipped", () => {
   assert.equal(readGrytRSLine("hello"), null);
 });
 
+check("Electron hands over only to a GrytRS at or past the minimum version", () => {
+  const min = "1.1.30";
+  assert.ok(!readyForHandover({ version: "1.1.29", protocol: 1 }, min));
+  assert.ok(!readyForHandover({ version: "1.1.30-beta.2", protocol: 1 }, min));
+  assert.ok(readyForHandover({ version: "1.1.30", protocol: 1 }, min));
+  assert.ok(readyForHandover({ version: "1.2.0", protocol: 1 }, min));
+  assert.ok(readyForHandover({ version: "1.10.0", protocol: 1 }, min));
+  assert.ok(!readyForHandover({ version: "1.2.0", protocol: 0 }, min));
+  assert.ok(!readyForHandover({ version: null }, min));
+  assert.ok(!readyForHandover({ version: "1.2", protocol: 1 }, min));
+  assert.ok(!readyForHandover({ version: "1.1.29", protocol: 1 }));
+  assert.ok(grytrsAtLeast("1.10.0", "1.9.0"));
+  assert.ok(grytrsAtLeast("1.2.0-beta.10", "1.2.0-beta.9"));
+  assert.ok(!grytrsAtLeast("1.2.0-beta.9", "1.2.0-beta.10"));
+  assert.ok(grytrsAtLeast(MIN_GRYTRS_FOR_HANDOVER, MIN_GRYTRS_FOR_HANDOVER));
+});
+
 check("tokens never go to GrytRS", () => {
   const global = { "theme.accent": "violet", "accessToken_a.example": "x", "refreshToken_a.example": "x", "fileToken_a.example": "x", gryt_electron_tokens: "x", count: 3 };
   assert.deepEqual(globalForGrytRS(global), { "theme.accent": "violet" });
@@ -46,9 +77,11 @@ check("history goes in lines under both caps", () => {
 });
 
 check("Electron only leaves when every server took GrytRS", () => {
-  assert.ok(everyServerSignedIn([{ signedIn: true }, { signedIn: true }], 2));
-  assert.ok(!everyServerSignedIn([{ signedIn: true }, { signedIn: false }], 2));
-  assert.ok(!everyServerSignedIn([{ signedIn: true }], 2));
+  const hosts = ["a.example", "b.example"];
+  assert.ok(everyServerSignedIn(hosts, [{ host: "a.example", signedIn: true }, { host: "b.example", signedIn: true }]));
+  assert.ok(!everyServerSignedIn(hosts, [{ host: "a.example", signedIn: true }, { host: "b.example", signedIn: false }]));
+  assert.ok(!everyServerSignedIn(hosts, [{ host: "a.example", signedIn: true }]));
+  assert.ok(!everyServerSignedIn(hosts, [{ host: "a.example", signedIn: true }, { host: "a.example", signedIn: true }]));
 });
 
 check("Electron stays while GrytRS is missing from the DMs on any server", () => {
@@ -82,6 +115,181 @@ check("stdout is split into lines, and an oversized one dropped", () => {
   feed(Buffer.from('yy\n{"t":"b"}\n'));
   assert.deepEqual(got, ['{"t":"hello"}', '{"t":"a"}', '{"t":"b"}']);
 });
+
+type Line = FromGrytRS | "exit" | "timeout";
+type Fake = { sent: string[]; retired: string[]; closed: number; finished: number };
+
+const HOSTS = ["a.example", "b.example"];
+const hello: Line = { t: "hello", version: "1.2.0" };
+const confirmed = (servers = HOSTS): Line => ({ t: "confirmed", servers: servers.map((host) => ({ host, signedIn: true })), history: 0 });
+const devices = (...hosts: string[]): Line[] => hosts.map((host) => ({ t: "device", host, deviceId: `d-${host}` }));
+const added = [{ outcome: "added" }, { outcome: "added_by_other" }];
+
+function fakeRun(lines: Line[], over: Partial<HandoverRun> & { sendFails?: (t: string, host?: string) => boolean } = {}): { run: HandoverRun; fake: Fake } {
+  const fake: Fake = { sent: [], retired: [], closed: 0, finished: 0 };
+  const queue = [...lines];
+  const run: HandoverRun = {
+    hosts: HOSTS,
+    retiredBefore: new Map(),
+    start: async () => true,
+    next: async () => queue.shift() ?? "exit",
+    send: async (m) => {
+      if (over.sendFails?.(m.t, typeof m.host === "string" ? m.host : undefined)) return false;
+      fake.sent.push(m.host ? `${m.t} ${String(m.host)}` : m.t);
+      return true;
+    },
+    close: async () => void (fake.closed += 1),
+    finish: async () => {
+      fake.finished += 1;
+      return fake.sent.includes("done");
+    },
+    onStep: () => undefined,
+    opening: async () => [{ t: "hello" }, { t: "envelope" }],
+    approveSignIn: async () => undefined,
+    sendHistory: async () => {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      fake.sent.push("history", "historyEnd");
+    },
+    addDevice: async () => added,
+    retire: async (host, grytrsDevice) => void fake.retired.push(grytrsDevice === `d-${host}` ? host : `${host} with ${grytrsDevice}`),
+    ...over,
+  };
+  return { run, fake };
+}
+
+function stayed(fake: Fake) {
+  assert.deepEqual(fake.retired, []);
+  assert.ok(!fake.sent.some((s) => s.startsWith("retired") || s === "done"));
+  assert.equal(fake.finished, 0);
+  assert.equal(fake.closed, 1);
+}
+
+const runs: [string, () => Promise<void>][] = [
+  ["a fresh move with every DM added retires every host, then sends done, then finishes", async () => {
+    const { run, fake } = fakeRun([hello, { t: "saved", case: "fresh" }, ...devices(...HOSTS), confirmed()]);
+    assert.deepEqual(await runHandover(run), { kind: "moved" });
+    assert.deepEqual(fake.retired, HOSTS);
+    assert.deepEqual(fake.sent.slice(-3), ["retired a.example", "retired b.example", "done"]);
+    assert.equal(fake.finished, 1);
+    assert.equal(fake.closed, 0);
+  }],
+  ["one failed group keeps Electron", async () => {
+    const { run, fake } = fakeRun([hello, { t: "saved", case: "fresh" }, ...devices(...HOSTS), confirmed()], {
+      addDevice: async (host) => (host === "b.example" ? [{ outcome: "added" }, { outcome: "failed" }] : added),
+    });
+    assert.deepEqual(await runHandover(run), { kind: "not_in_dms", servers: ["b.example"] });
+    stayed(fake);
+  }],
+  ["no DM session on a server keeps Electron", async () => {
+    const { run, fake } = fakeRun([hello, { t: "saved", case: "fresh" }, ...devices(...HOSTS), confirmed()], {
+      addDevice: async (host) => (host === "a.example" ? null : added),
+    });
+    assert.deepEqual(await runHandover(run), { kind: "not_in_dms", servers: ["a.example"] });
+    stayed(fake);
+  }],
+  ["an add that throws keeps Electron", async () => {
+    const { run, fake } = fakeRun([hello, { t: "saved", case: "fresh" }, ...devices(...HOSTS), confirmed()], {
+      addDevice: async (host) => {
+        if (host === "a.example") throw new Error("socket closed");
+        return added;
+      },
+    });
+    assert.deepEqual(await runHandover(run), { kind: "not_in_dms", servers: ["a.example"] });
+    stayed(fake);
+  }],
+  ["a throw in the run keeps Electron and closes", async () => {
+    const { run, fake } = fakeRun([hello, { t: "signIn", userCode: "c", binding: "b" }, ...devices(...HOSTS), confirmed()], {
+      approveSignIn: async () => {
+        throw new Error("401");
+      },
+    });
+    assert.deepEqual(await runHandover(run), { kind: "failed", reason: "other" });
+    stayed(fake);
+  }],
+  ["a full host keeps Electron", async () => {
+    const { run, fake } = fakeRun([hello, { t: "saved", case: "fresh" }, ...devices("a.example"), { t: "full", host: "b.example" }, confirmed()]);
+    assert.deepEqual(await runHandover(run), { kind: "not_in_dms", servers: ["b.example"] });
+    stayed(fake);
+  }],
+  ["the same identity with no device lines keeps Electron", async () => {
+    const { run, fake } = fakeRun([hello, { t: "saved", case: "same" }, confirmed()]);
+    assert.deepEqual(await runHandover(run), { kind: "not_in_dms", servers: HOSTS });
+    stayed(fake);
+  }],
+  ["the same identity sends its history before retiring", async () => {
+    const { run, fake } = fakeRun([hello, { t: "saved", case: "same" }, ...devices(...HOSTS), confirmed()]);
+    assert.deepEqual(await runHandover(run), { kind: "moved" });
+    assert.ok(fake.sent.indexOf("history") >= 0 && fake.sent.indexOf("history") < fake.sent.indexOf("retired a.example"));
+  }],
+  ["a host retired before counts for the same GrytRS device, since a removed device can't add anyone", async () => {
+    const { run, fake } = fakeRun([hello, { t: "saved", case: "same" }, ...devices(...HOSTS), confirmed()], {
+      retiredBefore: new Map([["a.example", "d-a.example"]]),
+      addDevice: async (host) => (host === "a.example" ? [{ outcome: "failed" }] : added),
+    });
+    assert.deepEqual(await runHandover(run), { kind: "moved" });
+    assert.deepEqual(fake.retired, HOSTS);
+  }],
+  ["after a moved run, a retry with the same GrytRS devices still finishes", async () => {
+    const saved = new Map<string, string>();
+    const lines = (): Line[] => [hello, { t: "saved", case: "same" }, ...devices(...HOSTS), confirmed()];
+    const first = fakeRun(lines(), { retire: async (host, grytrsDevice) => void saved.set(host, grytrsDevice) });
+    assert.deepEqual(await runHandover(first.run), { kind: "moved" });
+    const retry = fakeRun(lines(), { retiredBefore: new Map(saved), addDevice: async () => [{ outcome: "failed" }] });
+    assert.deepEqual(await runHandover(retry.run), { kind: "moved" });
+    assert.deepEqual(retry.fake.retired, HOSTS);
+  }],
+  ...(
+    [
+      ["full", [...devices("b.example"), { t: "full", host: "a.example" }]],
+      ["no device line", devices("b.example")],
+      ["a different device id", [{ t: "device", host: "a.example", deviceId: "d-new" }, ...devices("b.example")]],
+    ] as [string, Line[]][]
+  ).map(([what, lines]): [string, () => Promise<void>] => [
+    `a host retired before doesn't count when GrytRS sends ${what} for it`,
+    async () => {
+      const { run, fake } = fakeRun([hello, { t: "saved", case: "fresh" }, ...lines, confirmed()], {
+        retiredBefore: new Map([["a.example", "d-a.example"]]),
+        addDevice: async (host) => (host === "a.example" ? [{ outcome: "failed" }] : added),
+      });
+      assert.deepEqual(await runHandover(run), { kind: "not_in_dms", servers: ["a.example"] });
+      stayed(fake);
+    },
+  ]),
+  ["a timeout keeps Electron and closes", async () => {
+    const { run, fake } = fakeRun([hello, { t: "saved", case: "fresh" }, ...devices(...HOSTS), "timeout", confirmed()]);
+    assert.deepEqual(await runHandover(run), { kind: "failed", reason: "timeout" });
+    stayed(fake);
+  }],
+  ["a confirmed that repeats one host in place of another keeps Electron", async () => {
+    const { run, fake } = fakeRun([hello, { t: "saved", case: "fresh" }, ...devices(...HOSTS), confirmed(["a.example", "a.example"])]);
+    assert.deepEqual(await runHandover(run), { kind: "failed", reason: "not_signed_in" });
+    stayed(fake);
+  }],
+  ["GrytRS going away while retiring stops there and says what was retired", async () => {
+    const { run, fake } = fakeRun([hello, { t: "saved", case: "fresh" }, ...devices(...HOSTS), confirmed()], {
+      sendFails: (t, host) => t === "retired" && host === "a.example",
+    });
+    assert.deepEqual(await runHandover(run), { kind: "retired_without_grytrs", retired: ["a.example"] });
+    assert.deepEqual(fake.retired, ["a.example"]);
+    assert.equal(fake.finished, 0);
+  }],
+  ["a lost done doesn't count as moved", async () => {
+    const { run, fake } = fakeRun([hello, { t: "saved", case: "fresh" }, ...devices(...HOSTS), confirmed()], { sendFails: (t) => t === "done" });
+    assert.deepEqual(await runHandover(run), { kind: "retired_without_grytrs", retired: HOSTS });
+    assert.equal(fake.finished, 0);
+  }],
+];
+
+console.warn = () => undefined;
+for (const [name, run] of runs) {
+  try {
+    await run();
+    console.log(`  ok  ${name}`);
+  } catch (err) {
+    failures += 1;
+    console.error(`  FAIL  ${name}\n        ${err instanceof Error ? err.message : String(err)}`);
+  }
+}
 
 if (failures) {
   console.error(`${failures} failed`);
