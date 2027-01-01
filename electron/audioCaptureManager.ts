@@ -1,6 +1,6 @@
 /**
  * Manages the native subprocesses that capture audio for a screen share. One
- * process per capture, summed here; choosing applications is Windows only.
+ * process per capture, summed here; window audio follows the owning application.
  */
 
 import { type ChildProcess, execFileSync, spawn } from "child_process";
@@ -25,6 +25,33 @@ function pidKey(pid: number): string {
 
 const captures = new Map<string, Capture>();
 const mixer = new AudioMixer();
+
+// Starting two ScreenCaptureKit helpers together can leave both waiting
+// indefinitely. Wait for the first PCM or an exit before the next launch.
+// The captures themselves run in parallel.
+const macTransitions = new Set<Promise<void>>();
+let selection = 0;
+let waitingSelection: number | undefined;
+
+function trackMacTransition(proc: ChildProcess, phase: "start" | "stop"): void {
+  if (process.platform !== "darwin") return;
+  const pending = new Promise<void>((resolve) => {
+    const finish = () => {
+      macTransitions.delete(pending);
+      resolve();
+    };
+    proc.once("exit", finish);
+    proc.once("error", finish);
+    if (phase === "start") proc.stdout?.once("data", finish);
+  });
+  macTransitions.add(pending);
+}
+
+async function waitForMacTransitions(request: number): Promise<void> {
+  waitingSelection = request;
+  await Promise.all(macTransitions);
+  if (waitingSelection === request) waitingSelection = undefined;
+}
 
 /* A renderer that keeps each window's sound apart opts in, and then gets every capture on its
    own, tagged with the windows it belongs to, instead of the mix (GRYT-1905). */
@@ -80,7 +107,7 @@ function getNativeBinaryPath(): string | null {
 
 /**
  * Resolve an Electron desktopCapturer window source ID to a process ID.
- * Source IDs look like "window:<HWND>:0".
+ * Source IDs look like "window:<HWND or CGWindowID>:0".
  */
 function resolveWindowPid(sourceId: string): number | null {
   const binaryPath = getNativeBinaryPath();
@@ -116,7 +143,7 @@ export function isNativeAudioCaptureAvailable(): boolean {
 
 /**
  * Whether audio can be taken from named applications rather than from the
- * machine. Windows only: the macOS helper takes a PID argument and ignores it.
+ * machine. The separate application mixer UI remains Windows-only.
  */
 export function supportsPerApplicationAudio(): boolean {
   return process.platform === "win32" && isNativeAudioCaptureAvailable();
@@ -195,13 +222,20 @@ function spawnCapture(
   let stderr = "";
   const startedAt = Date.now();
 
+  trackMacTransition(proc, "start");
+
   const silenceTimer = setTimeout(() => {
     if (captures.get(id) !== capture) return;
     const problem = problemFromSilence(process.platform, capture.chunks, Date.now() - startedAt);
-    if (problem) reportProblem(window, id, problem);
+    if (problem) {
+      reportProblem(window, id, problem);
+      // A stuck startup must not block every application added after it.
+      killCapture(id);
+    }
   }, NO_AUDIO_TIMEOUT_MS);
 
   proc.stdout?.on("data", (chunk: Buffer) => {
+    if (captures.get(id) !== capture) return;
     if (window.isDestroyed()) {
       stopNativeAudioCapture();
       return;
@@ -259,7 +293,7 @@ function spawnCapture(
 
     // The renderer's capture is over when nothing is left feeding it. One
     // application of several going away is not that.
-    if (captures.size === 0 && !window.isDestroyed()) {
+    if (captures.size === 0 && waitingSelection !== selection && !window.isDestroyed()) {
       diagnosticWindow = null;
       window.webContents.send("native-audio-stopped");
     }
@@ -270,6 +304,7 @@ function spawnCapture(
 
 function forget(id: string): void {
   captures.delete(id);
+  sourcesByKey.delete(id);
   mixer.remove(id);
   if (captures.size === 0) stopStats();
 }
@@ -279,6 +314,7 @@ function killCapture(id: string): void {
   if (!capture) return;
 
   sendDiag(`stopping ${id}...`);
+  trackMacTransition(capture.proc, "stop");
   forget(id);
 
   try {
@@ -297,11 +333,14 @@ function killCapture(id: string): void {
   }, 500);
 }
 
-export function startNativeAudioCapture(
+export async function startNativeAudioCapture(
   window: BrowserWindow,
   sourceId?: string,
-): boolean {
+): Promise<boolean> {
   stopNativeAudioCapture();
+  const request = selection;
+  if (macTransitions.size) await waitForMacTransitions(request);
+  if (request !== selection || window.isDestroyed()) return false;
 
   diagnosticWindow = window;
 
@@ -317,6 +356,7 @@ export function startNativeAudioCapture(
     // Never everything-but-Gryt for one window: that would send audio the sharer didn't pick.
     if (!windowPid) {
       sendDiag(`could not resolve PID for ${sourceId}, not capturing its sound`);
+      if (process.platform === "darwin") reportProblem(window, sourceId, "failed");
       return false;
     }
     mode = "include";
@@ -328,8 +368,13 @@ export function startNativeAudioCapture(
 
   sendDiag(`start requested sourceId=${sourceId ?? "none"}`);
 
-  sourcesByKey.set(SYSTEM_AUDIO_SOURCE_ID, sourceId ? [sourceId] : []);
-  return spawnCapture(window, SYSTEM_AUDIO_SOURCE_ID, mode, targetPid);
+  // Use the same key as the multi-window plan from the first window.
+  // Otherwise adding a second app kills and restarts the first capture.
+  const key = process.platform === "darwin" && mode === "include" ? pidKey(targetPid) : SYSTEM_AUDIO_SOURCE_ID;
+  if (!spawnCapture(window, key, mode, targetPid)) return false;
+  sourcesByKey.set(key, sourceId ? [sourceId] : []);
+  if (key !== SYSTEM_AUDIO_SOURCE_ID && sourceId) requestedSources = [sourceId];
+  return true;
 }
 
 export interface AudioCaptureSourceState {
@@ -340,10 +385,11 @@ export interface AudioCaptureSourceState {
  * Replace the set of applications being captured. An empty list goes back to
  * everything except Gryt; otherwise the machine-wide capture is dropped.
  */
-export function setAudioCaptureApplications(
+export async function setAudioCaptureApplications(
   window: BrowserWindow,
   sourceIds: string[],
-): AudioCaptureSourceState[] {
+): Promise<AudioCaptureSourceState[]> {
+  const request = ++selection;
   diagnosticWindow = window;
 
   // Windows that cannot be resolved to a process are dropped rather than reported
@@ -370,20 +416,34 @@ export function setAudioCaptureApplications(
     return [];
   }
 
-  const plan: CapturePlan = planCaptureChange(
-    [...captures.keys()],
-    resolved.map((r) => r.key),
-  );
+  const current = [...captures.keys()];
+  const wanted = resolved.map((r) => r.key);
+  let plan: CapturePlan = planCaptureChange(current, wanted);
+
+  // On macOS, closing one stream can stop PCM callbacks in the surviving
+  // helpers too. Reopen just the remaining apps after the old helpers exit.
+  // The renderer keeps its existing tracks and mute state throughout.
+  if (process.platform === "darwin" && plan.kill.length && !plan.system) {
+    plan = { ...planCaptureChange([], wanted), kill: current };
+  }
 
   for (const key of plan.kill) killCapture(key);
 
   if (plan.system) {
     requestedSources = [];
-    if (!captures.has(SYSTEM_AUDIO_SOURCE_ID)) startNativeAudioCapture(window);
+    if (!captures.has(SYSTEM_AUDIO_SOURCE_ID)) await startNativeAudioCapture(window);
     return listAudioCaptureSources();
   }
 
+  // Tag each source before awaiting any other helper. Untagged audio
+  // is routed to the first window by the renderer.
+  sourcesByKey.clear();
+  for (const r of resolved) sourcesByKey.set(r.key, [...(sourcesByKey.get(r.key) ?? []), r.sourceId]);
+
   for (const key of plan.spawn) {
+    if (macTransitions.size) await waitForMacTransitions(request);
+    // A newer selection or a stop supersedes all outstanding launches.
+    if (request !== selection || window.isDestroyed()) return [];
     const pid = Number(key.slice(4));
     spawnCapture(window, key, "include", pid);
   }
@@ -397,8 +457,6 @@ export function setAudioCaptureApplications(
   requestedSources = resolved
     .filter((r) => captures.has(r.key))
     .map((r) => r.sourceId);
-  for (const key of [...sourcesByKey.keys()]) if (key !== SYSTEM_AUDIO_SOURCE_ID) sourcesByKey.delete(key);
-  for (const r of resolved) sourcesByKey.set(r.key, [...(sourcesByKey.get(r.key) ?? []), r.sourceId]);
 
   return listAudioCaptureSources();
 }
@@ -412,6 +470,8 @@ export function listAudioCaptureSources(): AudioCaptureSourceState[] {
 }
 
 export function stopNativeAudioCapture(): void {
+  selection++;
+  sourcesByKey.clear();
   requestedSources = [];
 
   if (captures.size === 0) return;

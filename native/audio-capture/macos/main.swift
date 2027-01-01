@@ -1,12 +1,8 @@
-// Captures all system audio EXCEPT the current process using ScreenCaptureKit
-// and writes raw PCM (48 kHz, 16-bit, stereo) to stdout.
-//
-// Usage:  audio-capture  (PID argument accepted but ignored — macOS excludes
-//         the current process automatically via excludesCurrentProcessAudio.)
-// Stop:   close stdin or send any byte.
-//
-// Requires macOS 13.0+.
+// Electron calls pid-of <windowID> synchronously, then include <pid> for
+// a window or exclude <pid> for a screen. Only capture commands emit PCM.
+// Stop by closing stdin or sending any byte. Requires macOS 13+.
 
+import CoreGraphics
 import AVFoundation
 import Foundation
 import ScreenCaptureKit
@@ -15,7 +11,6 @@ import ScreenCaptureKit
 
 @available(macOS 13.0, *)
 class AudioOutputHandler: NSObject, SCStreamOutput, SCStreamDelegate {
-    private let sampleRate: Double = 48000
     private let channels: Int = 2
 
     func stream(
@@ -24,46 +19,36 @@ class AudioOutputHandler: NSObject, SCStreamOutput, SCStreamDelegate {
         of type: SCStreamOutputType
     ) {
         guard type == .audio else { return }
-        guard let blockBuffer = CMSampleBufferGetDataBuffer(sampleBuffer) else { return }
-
-        var length = 0
-        var dataPointer: UnsafeMutablePointer<Int8>?
-        let status = CMBlockBufferGetDataPointer(
-            blockBuffer, atOffset: 0, lengthAtOffsetOut: nil,
-            totalLengthOut: &length, dataPointerOut: &dataPointer)
-        guard status == kCMBlockBufferNoErr, let ptr = dataPointer, length > 0 else { return }
-
-        // The audio arrives as 32-bit float. Convert to 16-bit signed PCM.
-        let formatDesc = CMSampleBufferGetFormatDescription(sampleBuffer)
-        let asbd = CMAudioFormatDescriptionGetStreamBasicDescription(formatDesc!)!.pointee
-        let floatCount = length / MemoryLayout<Float>.size
-
-        let floats = UnsafeBufferPointer(
-            start: UnsafeRawPointer(ptr).bindMemory(to: Float.self, capacity: floatCount),
-            count: floatCount)
-
-        // Resample from source rate to 48 kHz if needed, then convert to Int16.
-        // ScreenCaptureKit typically delivers 48 kHz already, but we handle mismatches.
-        let srcRate = asbd.mSampleRate
-        let srcChannels = Int(asbd.mChannelsPerFrame)
-
-        var pcmData = Data()
-        pcmData.reserveCapacity(floatCount * MemoryLayout<Int16>.size)
-
-        for i in 0..<(floatCount / max(srcChannels, 1)) {
+        // ScreenCaptureKit normally supplies planar Float32. The worklet
+        // expects interleaved signed 16-bit stereo, even for a mono input.
+        guard let desc = sampleBuffer.formatDescription,
+              let format = CMAudioFormatDescriptionGetStreamBasicDescription(desc)?.pointee,
+              format.mFormatID == kAudioFormatLinearPCM,
+              format.mFormatFlags & kAudioFormatFlagIsFloat != 0,
+              format.mBitsPerChannel == 32, format.mSampleRate == 48000,
+              format.mChannelsPerFrame == 1 || format.mChannelsPerFrame == 2 else { return }
+        let frames = sampleBuffer.numSamples
+        let planar = format.mFormatFlags & kAudioFormatFlagIsNonInterleaved != 0
+        let stride = planar ? 1 : Int(format.mChannelsPerFrame)
+        guard frames > 0 else { return }
+        try? sampleBuffer.withAudioBufferList { buffers, _ in
+            guard buffers.count >= (planar ? Int(format.mChannelsPerFrame) : 1),
+                  buffers.allSatisfy({ $0.mData != nil &&
+                      Int($0.mDataByteSize) >= frames * stride * MemoryLayout<Float>.size }) else { return }
+            var pcm = [Int16](repeating: 0, count: frames * channels)
             for ch in 0..<channels {
-                let srcCh = ch < srcChannels ? ch : 0
-                let sample = floats[i * srcChannels + srcCh]
-                let clamped = max(-1.0, min(1.0, sample))
-                let int16Val = Int16(clamped * Float(Int16.max))
-                withUnsafeBytes(of: int16Val) { pcmData.append(contentsOf: $0) }
+                let src = min(ch, Int(format.mChannelsPerFrame) - 1)
+                let samples = buffers[planar ? src : 0].mData!.assumingMemoryBound(to: Float.self)
+                for i in 0..<frames {
+                    let value = samples[i * stride + (planar ? 0 : src)]
+                    pcm[i * channels + ch] = Int16(max(-1, min(1, value)) * Float(Int16.max))
+                }
             }
+            pcm.withUnsafeBytes { buf in
+                _ = fwrite(buf.baseAddress, 1, buf.count, stdout)
+            }
+            fflush(stdout)
         }
-
-        pcmData.withUnsafeBytes { buf in
-            fwrite(buf.baseAddress, 1, buf.count, stdout)
-        }
-        fflush(stdout)
     }
 
     func stream(_ stream: SCStream, didStopWithError error: Error) {
@@ -94,6 +79,25 @@ func watchStdin(stopHandler: @escaping () -> Void) {
 
 // MARK: - Main
 
+func fail(_ message: String) -> Never {
+    fputs(message + "\n", stderr)
+    exit(1)
+}
+
+let args = CommandLine.arguments
+guard args.count == 3 else { fail("Expected pid-of <windowID>, include <pid> or exclude <pid>") }
+if args[1] == "pid-of" {
+    guard let id = CGWindowID(args[2]), id != kCGNullWindowID,
+          let windows = CGWindowListCopyWindowInfo(.optionIncludingWindow, id) as? [[String: Any]],
+          let window = windows.first(where: { $0[kCGWindowNumber as String] as? CGWindowID == id }),
+          let owner = window[kCGWindowOwnerPID as String] as? pid_t, owner > 0
+    else { fail("Window has no owner") }
+    print(owner)
+    exit(0)
+}
+guard ["include", "exclude"].contains(args[1]), let pid = pid_t(args[2]), pid > 0
+else { fail("Invalid capture mode or process") }
+
 if #available(macOS 13.0, *) {
     let semaphore = DispatchSemaphore(value: 0)
 
@@ -105,7 +109,16 @@ if #available(macOS 13.0, *) {
                 exit(1)
             }
 
-            let filter = SCContentFilter(display: display, excludingApplications: [], exceptingWindows: [])
+            // Never widen a closed or unresolved window to the whole system.
+            guard let app = content.applications.first(where: { $0.processID == pid })
+            else { fail("Application is no longer available") }
+            let filter: SCContentFilter
+            if args[1] == "include" {
+                filter = SCContentFilter(display: display, including: [app], exceptingWindows: [])
+            } else {
+                // excludesCurrentProcessAudio alone only excludes this helper.
+                filter = SCContentFilter(display: display, excludingApplications: [app], exceptingWindows: [])
+            }
 
             let config = SCStreamConfiguration()
             config.capturesAudio = true
