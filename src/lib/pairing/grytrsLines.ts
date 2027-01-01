@@ -137,6 +137,17 @@ export function everyServerSignedIn(hosts: readonly string[], confirmed: readonl
   });
 }
 
+/** Calls made while one is running get that one's answer, so checks never pile up. */
+export function oneAtATime<T>(run: () => Promise<T>): () => Promise<T> {
+  let running: Promise<T> | null = null;
+  return () => {
+    running ??= run().finally(() => {
+      running = null;
+    });
+    return running;
+  };
+}
+
 export type HandoverStep = "installing" | "starting" | "saving" | "signing_in" | "adding" | "history" | "retiring";
 
 export type HandoverResult =

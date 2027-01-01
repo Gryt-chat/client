@@ -14,13 +14,14 @@ import {
   type HandoverRun,
   historyBatches,
   MIN_GRYTRS_FOR_HANDOVER,
+  oneAtATime,
   readGrytRSLine,
   readyForHandover,
   runHandover,
   serversWithoutGrytRS,
   userForGrytRS,
 } from "../src/lib/pairing/grytrsLines.ts";
-import { furthestStep, lastPageFacts, moveOutcome, moveSteps, startBlockers, STARTS_MOVE, STOPPED } from "../src/lib/pairing/grytrsMoveWords.ts";
+import { furthestStep, lastPageFacts, macInstall, moveOutcome, moveSteps, showsInstall, startBlockers, STARTS_MOVE, STOPPED } from "../src/lib/pairing/grytrsMoveWords.ts";
 
 let failures = 0;
 function check(name: string, run: () => void) {
@@ -407,6 +408,48 @@ check("progress only moves forward, and skips steps that don't apply", () => {
   assert.equal(moveSteps(null, true, true)[0].state, "busy");
   assert.equal(moveSteps("retiring", true, true).at(-1)?.state, "busy");
 });
+
+check("a Mac with a too-old new Gryt is sent to download it, and never sees an install row", () => {
+  const mac = moveOutcome({ kind: "failed", reason: "grytrs_too_old" }, nameOf, "mac");
+  assert.ok(mac.actions.includes("download"));
+  assert.doesNotMatch(mac.body, /from here/);
+  assert.match(failedAs("grytrs_too_old").body, /from here/);
+  assert.ok(!showsInstall("mac", "installing"));
+  assert.ok(showsInstall("windows", "installing"));
+  assert.ok(!showsInstall("windows", "starting"));
+});
+
+check("a Mac says it's checking for the new Gryt before it says it's missing", () => {
+  assert.equal(macInstall("mac", null), "checking");
+  assert.equal(macInstall("mac", false), "missing");
+  assert.equal(macInstall("mac", true), null);
+  assert.equal(macInstall("windows", null), null);
+  assert.equal(macInstall("windows", false), null);
+});
+
+const installedChecks = (async () => {
+  let calls = 0;
+  let release: (v: boolean) => void = () => undefined;
+  const check = oneAtATime(() => {
+    calls += 1;
+    return new Promise<boolean>((resolve) => (release = resolve));
+  });
+  const first = check();
+  const second = check();
+  assert.equal(calls, 1, "a second check while one runs shares it");
+  release(true);
+  assert.deepEqual(await Promise.all([first, second]), [true, true]);
+  void check();
+  assert.equal(calls, 2, "a check after the last one finished runs again");
+  release(false);
+})().then(
+  () => console.log("  ok  checks for the new Gryt never pile up"),
+  (err: Error) => {
+    failures += 1;
+    console.error(`  FAIL  checks for the new Gryt never pile up\n        ${err.message}`);
+  },
+);
+await installedChecks;
 
 if (failures) {
   console.error(`${failures} failed`);

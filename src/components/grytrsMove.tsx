@@ -10,6 +10,7 @@ import { PiX } from "../lib/icons";
 import { grytrsInstalled, type HandoverResult, type HandoverStep, moveToGrytRS } from "../lib/pairing/grytrsHandover";
 import {
   CHECK_AGAIN,
+  CHECKING,
   furthestStep,
   INSTALL_FIRST,
   KEEP_OPEN,
@@ -18,6 +19,7 @@ import {
   LEAVE_CALL,
   MAC_DOWNLOAD,
   MAC_DOWNLOAD_LINK,
+  macInstall,
   MOVE_PAGES,
   type MoveAction,
   moveOutcome,
@@ -25,12 +27,13 @@ import {
   moveSteps,
   MOVING_TITLE,
   NEW_GRYT_POST,
+  showsInstall,
   startBlockers,
   STARTS_MOVE,
 } from "../lib/pairing/grytrsMoveWords";
 import { useWakeLock } from "../lib/pairing/linkSteps";
 import { openUserSettings } from "../packages/socket/src/utils/openUserSettings";
-import { LinkSteps } from "./pairingParts";
+import { LinkSteps, Waiting } from "./pairingParts";
 
 // Set once Start is pressed, so a run cut short by closing the app reopens on the last page.
 const STARTED_KEY = "grytrsMoveStarted";
@@ -125,12 +128,12 @@ export function GrytrsMove() {
         secondAccount: asSecondAccount,
         onStep: (step) =>
           setView((v) =>
-            v.at === "running" ? { at: "running", step: furthestStep(v.step, step), installed: v.installed || step === "installing" } : v,
+            v.at === "running" ? { at: "running", step: furthestStep(v.step, step), installed: v.installed || showsInstall(platform, step) } : v,
           ),
       }).catch((): HandoverResult => ({ kind: "failed", reason: "other" }));
       setView({ at: "outcome", result });
     },
-    [preview, servers, isSignedIn],
+    [preview, servers, isSignedIn, platform],
   );
 
   const act = (action: MoveAction) => {
@@ -170,7 +173,8 @@ export function GrytrsMove() {
             ))}
           </ul>
         )}
-        {last && blockers.includes("install") && grytrsFound === false && (
+        {last && macInstall(platform, grytrsFound) === "checking" && <Waiting>{CHECKING}</Waiting>}
+        {last && macInstall(platform, grytrsFound) === "missing" && (
           <Alert severity="info">
             <div className="flex flex-col gap-2">
               <span>

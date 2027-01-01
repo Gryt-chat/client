@@ -53,6 +53,7 @@ export const LEAVE_CALL = "Leave your call first.";
 export const INSTALL_FIRST = "Install the new Gryt first.";
 export const MAC_DOWNLOAD_LINK = "Download it for Mac";
 export const CHECK_AGAIN = "Check again";
+export const CHECKING = "Checking for the new Gryt…";
 
 /** The last page's facts. Only Windows gets GrytRS installed for it. */
 export function lastPageFacts(platform: MovePlatform): string[] {
@@ -60,12 +61,23 @@ export function lastPageFacts(platform: MovePlatform): string[] {
   return platform === "windows" ? ["The new Gryt gets installed first if it isn't here yet.", ...facts] : facts;
 }
 
+/** Only a Mac waits on GrytRS being there: null while the check runs, false when it isn't. */
+export function macInstall(platform: MovePlatform, grytrsFound: boolean | null): "checking" | "missing" | null {
+  if (platform !== "mac" || grytrsFound === true) return null;
+  return grytrsFound === null ? "checking" : "missing";
+}
+
 /** What stops a move starting, from Start, Try again or Add as a second account. A Mac needs GrytRS installed first. */
 export function startBlockers(o: { inCall: boolean; platform: MovePlatform; grytrsFound: boolean | null }): ("call" | "install")[] {
   const out: ("call" | "install")[] = [];
   if (o.inCall) out.push("call");
-  if (o.platform === "mac" && o.grytrsFound !== true) out.push("install");
+  if (macInstall(o.platform, o.grytrsFound)) out.push("install");
   return out;
+}
+
+/** The install row only shows where this app installs GrytRS. A Mac reports the step and then can't. */
+export function showsInstall(platform: MovePlatform, step: HandoverStep): boolean {
+  return platform === "windows" && step === "installing";
 }
 
 const STEP_ORDER: HandoverStep[] = ["installing", "starting", "saving", "signing_in", "history", "adding", "retiring"];
@@ -134,6 +146,12 @@ const MAC_NOT_INSTALLED = failure(
   ["download", "retry", "close"],
 );
 
+const MAC_TOO_OLD = failure(
+  "The new Gryt needs an update",
+  "The one on this Mac is too old for the move. Download the latest version, put it in Applications, then try again.",
+  ["download", "retry", "close"],
+);
+
 const FAILED: Record<string, MoveOutcome> = {
   unavailable: { title: "Can't move from here", body: "Moving only works in the Gryt desktop app.", tone: "error", actions: ["close"] },
   not_installed: failure("Couldn't install the new Gryt", "Check your internet connection and try again."),
@@ -191,6 +209,7 @@ export function moveOutcome(result: HandoverResult, nameOf: (host: string) => st
     case "failed":
       if (result.reason === "other_identity") return SECOND_ACCOUNT;
       if (result.reason === "not_installed" && platform === "mac") return MAC_NOT_INSTALLED;
+      if (result.reason === "grytrs_too_old" && platform === "mac") return MAC_TOO_OLD;
       return Object.prototype.hasOwnProperty.call(FAILED, result.reason) ? FAILED[result.reason] : STOPPED;
     default:
       return STOPPED;
