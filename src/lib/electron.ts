@@ -374,6 +374,8 @@ export interface ElectronAPI {
   quit(): void;
   /** Moving to GrytRS (docs/HANDOVER.md in Gryt-chat/grytrs). Missing on older builds. */
   grytrs?: {
+    /** GRYT_GRYTRS_HANDOVER in the main process. Nothing about the move shows while it's false. */
+    enabled(): Promise<boolean>;
     /** Null when GrytRS isn't installed; a null version from one too old to hand over to. */
     find(mine: string): Promise<{ version: string; case: "fresh" | "same" | "other"; protocol: number } | { version: null } | null>;
     install(): Promise<void>;

@@ -18,6 +18,8 @@ function send(window: BrowserWindow | null, channel: string, value: unknown) {
 }
 
 export function registerGrytRSHandover(getWindow: () => BrowserWindow | null, quit: () => void): void {
+  ipcMain.handle("grytrs-enabled", () => GRYTRS_HANDOVER);
+
   ipcMain.handle("grytrs-find", async (_event, mine: unknown): Promise<GrytRSFound | null> => {
     if (!GRYTRS_HANDOVER || typeof mine !== "string") return null;
     const exe = await findGrytRS();

@@ -10,6 +10,7 @@ import {
   type FromGrytRS,
   globalForGrytRS,
   grytrsAtLeast,
+  type HandoverResult,
   type HandoverRun,
   historyBatches,
   MIN_GRYTRS_FOR_HANDOVER,
@@ -19,6 +20,7 @@ import {
   serversWithoutGrytRS,
   userForGrytRS,
 } from "../src/lib/pairing/grytrsLines.ts";
+import { furthestStep, moveOutcome, moveSteps, STOPPED } from "../src/lib/pairing/grytrsMoveWords.ts";
 
 let failures = 0;
 function check(name: string, run: () => void) {
@@ -290,6 +292,74 @@ for (const [name, run] of runs) {
     console.error(`  FAIL  ${name}\n        ${err instanceof Error ? err.message : String(err)}`);
   }
 }
+
+console.log("grytrs move screens");
+
+const REASONS = [
+  "unavailable", "not_installed", "grytrs_too_old", "not_started", "no_hello", "closed", "timeout", "not_signed_in",
+  "newer_protocol", "bad_envelope", "storage", "sign_in_failed",
+];
+const failedAs = (reason: string) => moveOutcome({ kind: "failed", reason });
+
+check("every result kind has its own screen", () => {
+  const results: HandoverResult[] = [
+    { kind: "moved" },
+    { kind: "needs_second_account" },
+    { kind: "not_in_dms", servers: ["a.example"] },
+    { kind: "retired_without_grytrs", retired: ["a.example"] },
+  ];
+  for (const r of results) assert.notEqual(moveOutcome(r).title, STOPPED.title, r.kind);
+});
+
+check("every failure reason either side sends has its own screen", () => {
+  const titles = REASONS.map((r) => failedAs(r).title);
+  for (const [i, t] of titles.entries()) assert.notEqual(t, STOPPED.title, REASONS[i]);
+  assert.equal(new Set(titles).size, titles.length, "no two reasons share a screen");
+});
+
+check("an unknown kind or reason falls back to Try again", () => {
+  assert.deepEqual(moveOutcome(JSON.parse('{"kind":"later"}') as HandoverResult), STOPPED);
+  assert.deepEqual(moveOutcome(JSON.parse("null") as HandoverResult), STOPPED);
+  for (const r of ["other", "weird", "toString", "__proto__"]) assert.deepEqual(failedAs(r), STOPPED, r);
+  assert.ok(STOPPED.actions.includes("retry"));
+});
+
+check("failures offer Try again and say this app keeps working, except once it retired somewhere", () => {
+  for (const o of [...REASONS.filter((r) => r !== "unavailable").map(failedAs), moveOutcome({ kind: "not_in_dms", servers: ["a"] })]) {
+    assert.ok(o.actions.includes("retry"), o.title);
+    assert.match(o.body, /keeps working/, o.title);
+  }
+  const retired = moveOutcome({ kind: "retired_without_grytrs", retired: ["a"] });
+  assert.ok(retired.actions.includes("retry"));
+  assert.doesNotMatch(retired.body, /keeps working/);
+});
+
+check("another identity asks about a second account, and moved offers nothing", () => {
+  for (const o of [moveOutcome({ kind: "needs_second_account" }), failedAs("other_identity")]) assert.deepEqual(o.actions, ["second_account", "cancel"]);
+  assert.deepEqual(moveOutcome({ kind: "moved" }).actions, []);
+  assert.equal(moveOutcome({ kind: "moved" }).tone, "success");
+});
+
+check("a server that wouldn't take the device points at Your devices", () => {
+  assert.ok(failedAs("not_signed_in").actions.includes("your_devices"));
+});
+
+check("screens name servers rather than hosts", () => {
+  const names: Record<string, string> = { "a.example": "Friends", "b.example": "LAN party" };
+  const o = moveOutcome({ kind: "not_in_dms", servers: ["a.example", "b.example"] }, (h) => names[h] ?? h);
+  assert.match(o.body, /on Friends and LAN party\./);
+});
+
+check("progress only moves forward, and skips steps that don't apply", () => {
+  assert.equal(furthestStep("adding", "history"), "adding");
+  assert.equal(furthestStep("history", "signing_in"), "signing_in");
+  assert.equal(furthestStep(null, "starting"), "starting");
+  const steps = moveSteps("history", false, false);
+  assert.equal(steps.length, 5, "no install row, no sign-in row");
+  assert.deepEqual(steps.map((s) => s.state), ["done", "done", "busy", "todo", "todo"]);
+  assert.equal(moveSteps(null, true, true)[0].state, "busy");
+  assert.equal(moveSteps("retiring", true, true).at(-1)?.state, "busy");
+});
 
 if (failures) {
   console.error(`${failures} failed`);
