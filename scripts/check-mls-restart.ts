@@ -106,7 +106,7 @@ function archive() {
   return { rows, store: store as MessageArchive };
 }
 
-function member(fake: FakeDeliveryService, who: "kari" | "mia") {
+function member(fake: FakeDeliveryService, who: "kari" | "mia", proved?: () => Promise<void>) {
   const peer = who === "kari" ? "mia" : "kari";
   type PinStore = Parameters<typeof pinPeerKey>[0];
   let pins: ReturnType<PinStore["read"]> = {};
@@ -137,6 +137,7 @@ function member(fake: FakeDeliveryService, who: "kari" | "mia") {
     ownPersonKey: derivePersonKeyPair(SEEDS[who], SCOPE).publicKey,
     newDevice: async () => createMlsDevice({ seed: SEEDS[who], scope: SCOPE, deviceName: who }),
     onDelivered: (m) => delivered.push(m.live ? m.content.id : `${m.content.id} caught up`),
+    proved,
   });
   const texts = () => [...messages.rows.values()].sort((a, b) => a.sentAt - b.sentAt).map((m) => m.text);
   return { session, line, messages, texts, delivered };
@@ -165,6 +166,22 @@ async function pair() {
 
 const tests: { name: string; fn: () => Promise<void> }[] = [];
 const test = (name: string, fn: () => Promise<void>) => tests.push({ name, fn });
+
+test("a pushed message waits until the server has proved who it is (GRYT-2685)", async () => {
+  const fake = new FakeDeliveryService(SCOPE);
+  const dm = fake.dm("kari", "mia");
+  let prove = () => {};
+  const gate = new Promise<void>((resolve) => (prove = resolve));
+  const kari = member(fake, "kari");
+  const mia = member(fake, "mia", () => gate);
+  await kari.session.start();
+  await mia.session.start();
+  await kari.session.send(dm, "mia", { type: "message", id: "m0", text: "held" });
+  await new Promise((r) => setTimeout(r, 50));
+  assert.deepEqual(mia.texts(), []);
+  prove();
+  await until("mia to read it once proved", () => mia.texts().includes("held"));
+});
 
 test("a DM sent while the server is down waits, says so, and goes out once it's back", async () => {
   const { dm, kari, mia, sent } = await pair();
